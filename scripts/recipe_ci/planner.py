@@ -24,7 +24,8 @@ def _ok_device_path(path):
 
 
 def resolve(recipe, environment, *, verify_files=True, ram_baseline=None):
-    keys(environment, ['schema_version', 'host', 'device', 'binrunner', 'output_root', 'artifacts'])
+    keys(environment, ['schema_version', 'host', 'device', 'binrunner', 'output_root', 'artifacts'],
+         ['native', 'sha256sum_prebuilt'])
     require(environment['schema_version'] == 1, 'Unsupported environment version')
     device = environment['device']
     keys(device, ['serial', 'port', 'pool', 'soc', 'os_version'])

@@ -13,7 +13,36 @@ from pathlib import Path
 # Official independent sha256sum.cc built with the documented OHOS NDK recipe.
 OFFICIAL_SHA256SUM_SHA256 = "ef94b21be2a1ca8420dff2be681d8ad3730bedae629c95ec05aaf8ee0d24ee4c"
 DEFAULT_NATIVE = "/home/zhugd/tool/hmos-ndk/command-line-tools/sdk/default/openharmony/native"
+CONTAINER_NATIVE = "/assets/native"
 DEVICE_NAME = "sha256sum"
+
+
+def native_ready(path):
+    path = Path(path)
+    return (path / "llvm/bin/clang++").is_file() and (path / "sysroot").is_dir()
+
+
+def resolve_native(native=None, env=None):
+    checked = []
+
+    def add(item):
+        if not item:
+            return
+        path = Path(item)
+        if path not in checked:
+            checked.append(path)
+
+    add(native)
+    if env and env.get("native"):
+        add(env["native"])
+    add(os.environ.get("NATIVE"))
+    add(CONTAINER_NATIVE)
+    add(DEFAULT_NATIVE)
+    for path in checked:
+        if native_ready(path):
+            return path
+    listed = ", ".join(str(path) for path in checked)
+    raise RuntimeError(f"OHOS NDK clang++ or sysroot missing under checked paths: {listed}")
 
 
 def sha256_file(path):
@@ -28,16 +57,16 @@ def official_source():
     return Path(__file__).resolve().parents[1] / "device_tools" / "sha256sum.cc"
 
 
-def compile_official_sha256sum(output, native=None, source=None):
+def compile_official_sha256sum(output, native=None, source=None, env=None):
     source = Path(source or official_source())
     output = Path(output)
-    native = Path(native or os.environ.get("NATIVE", DEFAULT_NATIVE))
+    native = resolve_native(native, env)
     clang = native / "llvm/bin/clang++"
     sysroot = native / "sysroot"
     if not source.is_file():
         raise RuntimeError(f"sha256sum source missing: {source}")
     if not clang.is_file() or not sysroot.is_dir():
-        raise RuntimeError(f"OHOS NDK clang++ or sysroot missing under {native}")
+        raise RuntimeError(f"OHOS NDK clang++ or sysroot missing under checked paths: {native}")
     completed = subprocess.run(
         [str(clang), "--target=aarch64-linux-ohos", f"--sysroot={sysroot}",
          "-std=c++17", "-O2", "-static-libstdc++", str(source), "-o", str(output)],
@@ -63,7 +92,7 @@ def _invoke(env, args, transport=None, timeout=120):
     return transport.invoke(args, timeout=timeout)
 
 
-def _host_tool(prebuilt=None):
+def _host_tool(prebuilt=None, native=None, env=None):
     if prebuilt:
         path = Path(prebuilt)
         if not path.is_file():
@@ -76,7 +105,7 @@ def _host_tool(prebuilt=None):
         return path, digest
     directory = Path(tempfile.mkdtemp(prefix="sha256sum-ohos-"))
     output = directory / DEVICE_NAME
-    digest = compile_official_sha256sum(output)
+    digest = compile_official_sha256sum(output, native=native, env=env)
     return output, digest
 
 
@@ -94,7 +123,7 @@ def ensure_sha256sum(env, transport=None, log_dir=None, prebuilt=None):
             f"already present {OFFICIAL_SHA256SUM_SHA256}\n"
         )
         return OFFICIAL_SHA256SUM_SHA256
-    host_tool, digest = _host_tool(prebuilt=prebuilt)
+    host_tool, digest = _host_tool(prebuilt=prebuilt, native=env.get("native"), env=env)
     if transport is None:
         pushed = _invoke(env, ["push", str(host_tool), DEVICE_NAME], transport=None, timeout=120)
         (log_dir / "sha256sum-push.log").write_text((pushed.stdout or "") + "\n" + (pushed.stderr or ""))

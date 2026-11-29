@@ -359,12 +359,35 @@ class SafeSession:
         with path.open('a') as handle:
             handle.write(json.dumps(record) + '\n')
 
+    def _record_invoke_rejected(self, args):
+        if self.task_dir is None:
+            return
+        directory = self.task_dir / 'safe-io'
+        directory.mkdir(parents=True, exist_ok=True)
+        record = {'argv': list(args) if args is not None else []}
+        with (directory / 'invoke-rejected.json').open('a') as handle:
+            handle.write(json.dumps(record) + '\n')
+
+    def hap_version(self):
+        """Read the installed HAP versionName via bm dump. Does not use the official CLI."""
+        if self.closed:
+            raise SafeTransportError('session fport is already closed')
+        completed = self.hdc(['shell', f'bm dump -n {BUNDLE}'], timeout=15)
+        text = (getattr(completed, 'stdout', '') or '') + '\n' + (getattr(completed, 'stderr', '') or '')
+        match = re.search(r'"versionName":\s*"([^"]+)"', text)
+        if not match or not match.group(1).strip():
+            raise SafeTransportError('cannot read device HAP version via bm dump')
+        return match.group(1).strip()
+
     def invoke(self, args, timeout):
         """Serve run/pull for the official executor. `timeout` bounds this call only."""
         if self.closed:
             raise SafeTransportError('session fport is already closed')
         if not args or args[0] not in {'run', 'pull'}:
-            raise SafeTransportError('safe session only runs or pulls')
+            verb = args[0] if args else '<empty>'
+            self._record_invoke_rejected(args)
+            raise SafeTransportError(
+                f'safe session only runs or pulls; got {verb!r} argv={list(args) if args is not None else []!r}')
         if args[0] == 'pull':
             if len(args) != 3:
                 raise SafeTransportError('pull expects the remote name and a local path')

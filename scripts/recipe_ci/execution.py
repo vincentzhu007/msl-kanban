@@ -44,7 +44,8 @@ def execute(lock, transport=None):
     with device_lease(root / '.leases', device['serial']), awake_device(device['serial']):
         prefix = ['python3', '-m', 'binrunner', '-t', device['serial'], '-p', device['port']]
         require_cli_hap_aligned(env['binrunner'], device['serial'], device['port'], transport)
-        ensure_sha256sum(env, transport=transport, log_dir=root / 'verification',
+        recipe_log = recipe['id'] if re.fullmatch(r'[A-Za-z0-9._-]+', str(recipe.get('id', ''))) else 'unknown-recipe'
+        ensure_sha256sum(env, transport=transport, log_dir=root / 'verification' / recipe_log,
                          prebuilt=env.get('sha256sum_prebuilt'))
         procs = subprocess.run(['hdc', '-t', device['serial'], 'shell', 'ps -A -o PID,COMM'],
                                check=True, capture_output=True, text=True, timeout=10).stdout

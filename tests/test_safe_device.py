@@ -36,6 +36,17 @@ HISTORICAL_HASHES = (
 )
 
 
+def write_wheel_tree(root, version='1.5.0'):
+    root = Path(root)
+    (root / 'binrunner').mkdir(parents=True)
+    (root / 'binrunner' / '__init__.py').write_text('')
+    dist = root / ('binrunner-%s.dist-info' % version)
+    dist.mkdir()
+    (dist / 'METADATA').write_text('Name: binrunner\nVersion: %s\n\n' % version)
+    return root
+
+
+
 class ListingHdc:
     def __init__(self, rows):
         self.rows = list(rows)
@@ -468,6 +479,9 @@ class OfficialPathTests(unittest.TestCase):
         class Transport:
             closed = False
 
+            def hap_version(self):
+                return '1.5.0'
+
             def invoke(self, args, timeout):
                 invocations.append(args)
                 return subprocess.CompletedProcess(args, 0, 'deadbeef\n', '')
@@ -479,10 +493,12 @@ class OfficialPathTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             env['output_root'] = tmp
-            lock['environment'] = dict(lock['environment'], output_root=tmp)
+            env['binrunner'] = str(write_wheel_tree(Path(tmp) / 'binrunner-1.5.0'))
+            lock['environment'] = dict(lock['environment'], output_root=tmp, binrunner=env['binrunner'])
             with patch('recipe_ci.execution.device_lease', return_value=nullcontext()), \
                  patch('recipe_ci.execution.awake_device', return_value=nullcontext()), \
                  patch('recipe_ci.execution.resolve', return_value=lock), \
+                 patch('recipe_ci.execution.ensure_sha256sum', return_value='ef94'), \
                  patch('recipe_ci.execution.subprocess.run', side_effect=hdc):
                 with self.assertRaises(Exception) as caught:
                     execute(lock, transport=Transport())
@@ -496,6 +512,7 @@ class OfficialPathTests(unittest.TestCase):
             with patch('recipe_ci.execution.device_lease', return_value=nullcontext()), \
                  patch('recipe_ci.execution.awake_device', return_value=nullcontext()), \
                  patch('recipe_ci.execution.resolve', return_value=lock), \
+                 patch('recipe_ci.execution.ensure_sha256sum', return_value='ef94'), \
                  patch('recipe_ci.execution.subprocess.run', side_effect=busy):
                 with self.assertRaises(Exception) as caught:
                     execute(lock, transport=Transport())
@@ -508,6 +525,9 @@ class OfficialPathTests(unittest.TestCase):
         lock = resolve(recipe, env, verify_files=False)
         lock['host_artifacts_verified'] = True
         class Transport:
+            def hap_version(self):
+                return '1.5.0'
+
             def invoke(self, args, timeout):
                 if args[0] == 'run' and 'sha256sum' in args[1]:
                     for artifact in lock['environment']['artifacts'].values():
@@ -524,12 +544,14 @@ class OfficialPathTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             env['output_root'] = tmp
+            env['binrunner'] = str(write_wheel_tree(Path(tmp) / 'binrunner-1.5.0'))
             lock = resolve(recipe, env, verify_files=False)
             lock['host_artifacts_verified'] = True
             lock['environment']['output_root'] = tmp
             with patch('recipe_ci.execution.device_lease', return_value=nullcontext()), \
                  patch('recipe_ci.execution.awake_device', return_value=nullcontext()), \
                  patch('recipe_ci.execution.resolve', return_value=lock), \
+                 patch('recipe_ci.execution.ensure_sha256sum', return_value='ef94'), \
                  patch('recipe_ci.execution.subprocess.run', side_effect=hdc), \
                  patch('bench_common.runner.subprocess.run', side_effect=hdc):
                 with self.assertRaises(RuntimeError):
