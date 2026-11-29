@@ -273,6 +273,86 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+_BINRUNNER_CLI_VERSION = re.compile(r'^BinRunner CLI\s+(\d+\.\d+(?:\.\d+)?)\s*$', re.M)
+
+
+def _binrunner_cli_version(root):
+    env = os.environ.copy()
+    current = env.get('PYTHONPATH', '')
+    env['PYTHONPATH'] = str(root) if not current else str(root) + os.pathsep + current
+    try:
+        proc = subprocess.run(
+            ['python3', '-m', 'binrunner', 'version'],
+            cwd=str(root), env=env, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    match = _BINRUNNER_CLI_VERSION.search((proc.stdout or '') + '\n' + (proc.stderr or ''))
+    return match.group(1) if match else None
+
+
+def _binrunner_package_version(root):
+    root = Path(root)
+    paths = sorted(root.glob('binrunner-*.dist-info/METADATA')) or sorted(root.glob('*.dist-info/METADATA'))
+    for metadata in paths:
+        try:
+            text = metadata.read_text(encoding='utf-8')
+        except (OSError, UnicodeError):
+            continue
+        name, version = None, None
+        for line in text.splitlines():
+            if line == '':
+                break
+            key, _, value = line.partition(':')
+            if key == 'Name':
+                name = value.strip()
+            elif key == 'Version':
+                version = value.strip()
+        if version and (name is None or name.lower() == 'binrunner'):
+            return version
+    return None
+
+
+def _binrunner_git_commit(root):
+    root = Path(root)
+    if not (root / '.git').exists():
+        return None
+    try:
+        proc = subprocess.run(
+            ['git', '-C', str(root), 'rev-parse', 'HEAD'],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    commit = (proc.stdout or '').strip()
+    if proc.returncode != 0 or not re.fullmatch(r'[0-9a-f]{40}', commit):
+        return None
+    return commit
+
+
+def read_binrunner_identity(binrunner):
+    """Record BinRunner identity for toolchain.json.
+
+    Wheel install trees have no .git. Prefer `python3 -m binrunner version`
+    or package metadata; only query git when the directory itself is a
+    repository. A missing .git is not a pipeline failure.
+    """
+    root = Path(binrunner)
+    identity = {}
+    version = _binrunner_cli_version(root) or _binrunner_package_version(root)
+    if version:
+        identity['binrunner_version'] = version
+    commit = _binrunner_git_commit(root)
+    if commit:
+        identity['binrunner_commit'] = commit
+    if not identity:
+        raise RuntimeError(
+            'failed to record BinRunner toolchain/version from %s: '
+            'CLI version and package metadata were unavailable, and the '
+            'directory is not a git repository' % root)
+    return identity
+
+
 def prepare_msl(repo, config, build, task, cache):
     archive = download(build, cache, require_cached='package_lock' in config)
     package_dir = task / 'package'
@@ -452,10 +532,13 @@ def run(repo, recipe_path, config, day, force=False):
                     model_retained = True
                     build = dict(build, model_generation='master_daily', daily_components=components)
                 native = Path(config['native'])
-                write_json(task / 'toolchain.json', {'compiler': subprocess.check_output(
-                    [str(native / 'llvm/bin/clang++'), '--version'], text=True),
+                update(stage='RECORD_TOOLCHAIN')
+                write_json(task / 'toolchain.json', {
+                    'compiler': subprocess.check_output(
+                        [str(native / 'llvm/bin/clang++'), '--version'], text=True),
                     'compiler_sha256': sha256_file(native / 'llvm/bin/clang++'),
-                    'binrunner_commit': subprocess.check_output(['git', '-C', env['binrunner'], 'rev-parse', 'HEAD'], text=True).strip()})
+                    **read_binrunner_identity(env['binrunner']),
+                })
                 recipe['build'] = {**{k: build[k] for k in ['commit', 'source_url', 'sha256'] if k in build}, **({'components': recipe['build']['components']} if 'components' in recipe['build'] else {})}
                 recipe['description'] = ('Master daily exporter/operators regenerated model' if regenerated else 'Daily runtime with fixed archived model')
                 env['output_root'] = str(root / 'runs')
@@ -490,6 +573,8 @@ def run(repo, recipe_path, config, day, force=False):
             reason = '测试真机离线（hdc 无法连接），未执行测量，未发布新的性能结果。'
         elif status['stage'] == 'EXPORT_MODEL':
             reason = '当日 master daily 模型生成失败；未回退旧模型，完整日志保存在 dog。'
+        elif status['stage'] == 'RECORD_TOOLCHAIN':
+            reason = '记录 toolchain / BinRunner 版本失败；完整日志保存在 dog。'
         else:
             reason = '任务未通过校验，未发布新的性能结果。'
         update(status='FAILED', error_type=type(error).__name__, reason=reason)

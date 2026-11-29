@@ -234,7 +234,92 @@ class DailyTests(unittest.TestCase):
             self.assertTrue((historical / 'model.msl').is_file())
             status = json.loads(next((Path(tmp) / 'repo' / 'kanban' / 'jobs').glob('*.json')).read_text())
             self.assertEqual(status['status'], 'FAILED')
+            self.assertEqual(status['stage'], 'RECORD_TOOLCHAIN')
+            self.assertIn('toolchain', status['reason'])
+            self.assertNotIn('模型生成失败', status['reason'])
             self.assertNotIn('private', json.dumps(status))
+
+    def test_toolchain_metadata_failure_is_not_reported_as_export_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def accepted(repo, recipe, env, config, task, build, run_command, write_json):
+                model = task / 'model.msl'
+                model.write_bytes(b'.MSL' + b'accepted-model-payload')
+                return recipe, {'exporter': {'filename': 'wheel', 'sha256': 'd' * 64}}
+
+            code, task, historical, root = self._drive_until_export(tmp, accepted)
+            self.assertEqual(code, 1)
+            status = json.loads(next((Path(tmp) / 'repo' / 'kanban' / 'jobs').glob('*.json')).read_text())
+            self.assertEqual((status['status'], status['stage']), ('FAILED', 'RECORD_TOOLCHAIN'))
+            self.assertEqual(status['reason'], '记录 toolchain / BinRunner 版本失败；完整日志保存在 dog。')
+            self.assertNotIn('模型生成失败', status['reason'])
+            self.assertIn('toolchain failed', (task / 'error.txt').read_text())
+
+    def test_wheel_binrunner_tree_records_version_after_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wheel = Path(tmp) / 'binrunner-1.5.0'
+            (wheel / 'binrunner').mkdir(parents=True)
+            (wheel / 'binrunner' / '__init__.py').write_text('')
+            dist = wheel / 'binrunner-1.5.0.dist-info'
+            dist.mkdir()
+            (dist / 'METADATA').write_text('Name: binrunner\nVersion: 1.5.0\n\n')
+            native = Path(tmp) / 'native'
+            clang = native / 'llvm' / 'bin' / 'clang++'
+            clang.parent.mkdir(parents=True)
+            clang.write_bytes(b'fake-clang')
+
+            def accepted(repo, recipe, env, config, task, build, run_command, write_json):
+                model = task / 'model.msl'
+                model.write_bytes(b'.MSL' + b'accepted-model-payload')
+                os.link(model, task / 'daily-qwen25-05b-msl-w4a16-kirin9020.msl')
+                return recipe, {'exporter': {'filename': 'wheel', 'sha256': 'd' * 64}}
+
+            repo = Path(tmp) / 'repo'
+            repo.mkdir()
+            source = Path(tmp) / 'source'
+            source.mkdir()
+            (source / 'config.json').write_text('{}')
+            (source / 'model.safetensors').write_bytes(b'weights')
+            config = json.loads((ROOT / 'config/daily-qwen25-9020.example.json').read_text())
+            root = Path(tmp) / 'archive'
+            config['archive_root'] = str(root)
+            config['native'] = str(native)
+            config['environment']['binrunner'] = str(wheel)
+            config['model_generation'] = {
+                'mode': 'master_daily', 'source_model': str(source), 'quant_type': 'q4_0'}
+            (root / 'packages' / 'abc').mkdir(parents=True)
+            (root / 'packages' / 'abc' / 'package.tar.gz').write_bytes(b'cached')
+
+            def check_output(command, **kwargs):
+                if command[0] == 'git':
+                    return 'c' * 40 + '\n'
+                if str(command[0]).endswith('clang++'):
+                    return 'clang version 15.0.4\n'
+                raise RuntimeError('unexpected command: %s' % (command,))
+
+            def prepare(repo, config, build, task, cache):
+                probe = task / 'recipe-msl'
+                probe.write_bytes(b'probe')
+                return root / 'packages' / 'abc' / 'package.tar.gz', probe
+
+            found = {'commit': 'a' * 40, 'source_url': 'https://example.invalid/package', 'sha256': 'b' * 64}
+            with patch('daily_ci.pipeline.run_command'), \
+                 patch('daily_ci.pipeline.subprocess.check_output', side_effect=check_output), \
+                 patch('daily_ci.pipeline.discover', return_value=found), \
+                 patch('daily_ci.pipeline.device_output', return_value='OpenHarmony-6.1.1.120'), \
+                 patch('daily_ci.pipeline.prepare_msl', side_effect=prepare), \
+                 patch('daily_ci.pipeline.export_model', side_effect=accepted), \
+                 patch('daily_ci.pipeline.resolve', side_effect=RuntimeError('stop after toolchain')):
+                code = run(repo, ROOT / 'recipes/qwen25-05b-msl-w4a16-kirin9020.json', config, '20261128')
+            self.assertEqual(code, 1)
+            tasks = list((root / 'tasks').iterdir())
+            self.assertEqual(len(tasks), 1)
+            toolchain = json.loads((tasks[0] / 'toolchain.json').read_text())
+            self.assertEqual(toolchain['binrunner_version'], '1.5.0')
+            self.assertNotIn('binrunner_commit', toolchain)
+            self.assertIn('clang version 15.0.4', toolchain['compiler'])
+            status = json.loads(next((repo / 'kanban' / 'jobs').glob('*.json')).read_text())
+            self.assertEqual(status['stage'], 'RECORD_TOOLCHAIN')
+            self.assertNotIn('模型生成失败', status.get('reason', ''))
 
 
 class DeviceOutputTests(unittest.TestCase):
