@@ -1,0 +1,15 @@
+{
+  "id": "daily-20261129-qwen25-15b-msl-w4a16-kirin9020-46205068477-1",
+  "date": "20261129",
+  "recipe_id": "qwen25-15b-msl-w4a16-kirin9020",
+  "code_commit": "15aa4997df3553037487537c13a58896d9537cc2",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/46205068477",
+  "status": "FAILED",
+  "stage": "EXPORT_MODEL",
+  "started_at": "2026-11-29T08:54:24.337752+08:00",
+  "build_commit": "ef7ef2a4637fb797ed749ded5dfa9af2af442f49",
+  "build_sha256": "8bed0ff359c94b9d168e71444432bad0e4d8e6fc5d6badc501548d117557a843",
+  "error_type": "CalledProcessError",
+  "reason": "当日 master daily 模型生成失败；未回退旧模型，完整日志保存在 dog。",
+  "finished_at": "2026-11-29T09:01:50.862350+08:00"
+}
