@@ -1,0 +1,14 @@
+{
+  "id": "daily-20261130-qwen25-05b-msl-q30-kirin9020-46381662900-1",
+  "date": "20261130",
+  "recipe_id": "qwen25-05b-msl-q30-kirin9020",
+  "code_commit": "c0f405c151d2e3fea27f67559e8acc6961c65854",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/46381662900",
+  "status": "SUCCEEDED",
+  "stage": "ARCHIVED",
+  "started_at": "2026-11-30T16:27:21.540113+08:00",
+  "build_commit": "ef7ef2a4637fb797ed749ded5dfa9af2af442f49",
+  "build_sha256": "ebea2152bf3cc504585ce21a99530f089696c791586b85382c399712ae0628ad",
+  "result_id": "daily-20261130-qwen25-05b-msl-q30-kirin9020-46381662900-1",
+  "finished_at": "2026-11-30T16:36:40.184814+08:00"
+}
