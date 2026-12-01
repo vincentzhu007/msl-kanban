@@ -1,0 +1,15 @@
+{
+  "id": "daily-20261201-qwen25-05b-llama-q40-kirin9020-46610166711-1",
+  "date": "20261201",
+  "recipe_id": "qwen25-05b-llama-q40-kirin9020",
+  "code_commit": "ddfd26f979d1a80c8740327b2ec3ffa0d1b57c68",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/46610166711",
+  "status": "FAILED",
+  "stage": "VALIDATE",
+  "started_at": "2026-12-01T18:07:25.052218+08:00",
+  "build_commit": "07822bddf80d73f1168e592c52e69caaff820f9c",
+  "build_sha256": "a16f066998e9242fd477f8176e8f3a23dcd9b61bcc30846e8521968fd197a6a8",
+  "error_type": "ValueError",
+  "reason": "任务未通过校验，未发布新的性能结果。",
+  "finished_at": "2026-12-01T18:13:22.279856+08:00"
+}
