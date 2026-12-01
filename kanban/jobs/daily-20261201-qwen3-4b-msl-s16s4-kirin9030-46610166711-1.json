@@ -1,0 +1,14 @@
+{
+  "id": "daily-20261201-qwen3-4b-msl-s16s4-kirin9030-46610166711-1",
+  "date": "20261201",
+  "recipe_id": "qwen3-4b-msl-s16s4-kirin9030",
+  "code_commit": "ddfd26f979d1a80c8740327b2ec3ffa0d1b57c68",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/46610166711",
+  "status": "SUCCEEDED",
+  "stage": "ARCHIVED",
+  "started_at": "2026-12-01T17:08:20.569587+08:00",
+  "build_commit": "aacab47231cbe0ce42cf821cc3a022cfd1cdaa88",
+  "build_sha256": "ce1021c8ecfdb1419ee0bea7266da5544011ce403a3ae688bbdf3bff00261714",
+  "result_id": "daily-20261201-qwen3-4b-msl-s16s4-kirin9030-46610166711-1",
+  "finished_at": "2026-12-01T17:56:53.949721+08:00"
+}
