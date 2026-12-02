@@ -79,10 +79,19 @@ def read_memory(directory, log, rows, pattern="memory-*.txt", skip_invalid=False
         # Only exclude explicit process-exit evidence wholly after the final inference.
         pid = re.search(r"^PID (\d+)$", text, re.M)
         exited = pid and re.search(r"^hidumper: No such process: " + pid[1] + r"$", text, re.M)
-        if (exited and len(timestamps) == 2 and not any(values.values())
-                and int(timestamps[1]) >= int(timestamps[0])
-                and int(timestamps[0]) / 1e6 >= ends[len(rows)]):
+        after_final = (
+            len(timestamps) == 2
+            and int(timestamps[1]) >= int(timestamps[0])
+            and int(timestamps[0]) / 1e6 >= ends[len(rows)]
+        )
+        if after_final and exited and not any(values.values()):
             warnings.warn(f"Worker exited after final inference; excluded terminal sample: {file}")
+            continue
+        # A hidumper table can still name the PID after PHASE end but report Total 0
+        # (degenerate short dump). That is not an in-inference PSS observation.
+        # In-inference Total <= 0 remains a hard failure below.
+        if after_final and values["Total"] and int(values["Total"][1]) <= 0:
+            warnings.warn(f"Zero PSS table after final inference; excluded trailing sample: {file}")
             continue
         if baseline and (not pid or pid[1] != baseline[2]):
             raise ValueError("Baseline and inference samples must belong to the same PID")

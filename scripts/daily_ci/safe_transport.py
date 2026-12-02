@@ -391,8 +391,14 @@ class SafeSession:
         if args[0] == 'pull':
             if len(args) != 3:
                 raise SafeTransportError('pull expects the remote name and a local path')
+            # Official callers pass HAP 1.5 argv "@/name". PushServer only accepts the
+            # sandbox basename; is_safe_remote_name rejects "@" and "/". Translate here
+            # instead of loosening the name check.
+            remote = args[1]
+            if isinstance(remote, str) and remote.startswith('@/'):
+                remote = sandbox_basename(remote)
             try:
-                result = pull_file(self.port, args[1], args[2], transfer_timeout=timeout)
+                result = pull_file(self.port, remote, args[2], transfer_timeout=timeout)
             except TimeoutError as error:
                 raise subprocess.TimeoutExpired(args, timeout) from error
             except SafeStop as error:
