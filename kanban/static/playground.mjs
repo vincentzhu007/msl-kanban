@@ -194,7 +194,7 @@ async function loadModels() {
     if (!available.length) throw Error('所选手机尚未登记部署模型。');
     $('models').replaceChildren(...available.map(m => {
       const name = scoped ? m.id.slice(prefix.length) : m.id;
-      return new Option(name === 'Qwen3.5 · 3001（临时）' ? 'Qwen3.5-35A3B(实验性)' : name, m.id);
+      return new Option(name === 'Qwen3.5 · 3001（临时）' ? 'Qwen3.5-35B-A3B（实验性）' : name, m.id);
     }));
     online = true;
     connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
@@ -276,7 +276,7 @@ $('compose').onsubmit = async event => {
     if (!response.headers.get('content-type')?.includes('text/event-stream') || !response.body)
       throw Error('服务暂不支持流式输出。');
     $('empty').hidden = true;
-    line(model, '');
+    line($('models').selectedOptions[0].textContent, '');
     const answerBlock = $('history').lastElementChild;
     const answerText = answerBlock.querySelector('.message-content');
     typewriter = createTypewriter(answerText);

@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -10,10 +11,11 @@ import threading
 import time
 
 BASE = '/home/zhugd/msl-kanban-ci/binrunner-1.4.1'
-DEVICE = '127.0.0.1:3001'
+DEVICE = os.environ.get('PLAYGROUND_HDC_TARGET', '127.0.0.1:3000')
+BINRUNNER_PORT = os.environ.get('PLAYGROUND_BINRUNNER_PORT', '18934')
 PORT = 28947
 PHONE_PORT = 18947
-PROGRAM = 'hf-q35-kanban-resident-v3'
+PROGRAM = 'hf-q35-kanban-resident-v17p'
 WHOLE = '@/data/storage/el2/base/haps/entry/files/bin/hf-q35-s2-head-l1-20261106-01-whole.msl'
 PACKAGE = '@/data/storage/el2/base/haps/entry/files/bin/qwen35-s2-base-20261125.msl'
 
@@ -39,9 +41,14 @@ class Resident:
             subprocess.run(prefix+command,capture_output=True,timeout=10,check=True)
 
     def forward(self):
-        result = subprocess.run(['hdc','-t',DEVICE,'fport',f'tcp:{PORT}',f'tcp:{PHONE_PORT}'], capture_output=True,timeout=10)
-        if result.returncode and b'exist' not in result.stdout.lower()+result.stderr.lower():
-            raise OSError('手机服务端口转发失败。')
+        local, remote = f'tcp:{PORT}', f'tcp:{PHONE_PORT}'
+        subprocess.run(['hdc', '-t', DEVICE, 'fport', local, remote],
+                       capture_output=True, timeout=10)
+        listing = subprocess.run(['hdc', 'fport', 'ls'], capture_output=True,
+                                 text=True, timeout=10, check=True)
+        if not any(line.split()[:3] == [DEVICE, local, remote]
+                   for line in listing.stdout.splitlines()):
+            raise OSError(f'手机服务端口 {PORT} 未转发到 {DEVICE}。')
 
     def phone_listening(self):
         """None means the device probe failed; it does not mean the model exited."""
@@ -131,8 +138,8 @@ class Resident:
                 self.forward()
                 self.wake()
                 self.log = open(str(Path(__file__).resolve().with_name('resident.log')),'ab',buffering=0)
-                command = f'{PROGRAM} --whole-graph-package {WHOLE} --fp16-hardware verified --io-threads 4 {PACKAGE} 1024 -- resident'
-                self.process = subprocess.Popen([sys.executable,'-m','binrunner','-t',DEVICE,'-p','18946','run','--timeout','86400',command], cwd=BASE,stdout=self.log,stderr=self.log)
+                command = f'{PROGRAM} --whole-graph-package {WHOLE} --fp16-hardware verified --io-threads 4 --expert-read buffered --next1-prefetch 12 {PACKAGE} 1024 -- resident'
+                self.process = subprocess.Popen([sys.executable,'-m','binrunner','-t',DEVICE,'-p',BINRUNNER_PORT,'run','--timeout','86400',command], cwd=BASE,stdout=self.log,stderr=self.log)
                 self.loading_id = request_id
                 self.started = time.monotonic()
                 self.error = None

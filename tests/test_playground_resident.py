@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/playground'))
-from qwen35_resident import Resident
+from qwen35_resident import DEVICE, PORT, PHONE_PORT, Resident
 
 class ResidentStatusTests(unittest.TestCase):
     def resident(self, loading=False, exit_code=None):
@@ -41,6 +41,17 @@ class ResidentStatusTests(unittest.TestCase):
         self.assertEqual(r.status()['state'], 'unavailable')
         process.terminate.assert_not_called()
         r.stop.assert_not_called()
+
+    def test_forward_requires_the_configured_phone(self):
+        for owner in (DEVICE, 'another-device'):
+            listing = f'{owner}    tcp:{PORT} tcp:{PHONE_PORT}    [Forward]\n'
+            with self.subTest(owner=owner), patch('qwen35_resident.subprocess.run',
+                    side_effect=[Mock(), Mock(stdout=listing)]):
+                if owner == DEVICE:
+                    Resident().forward()
+                else:
+                    with self.assertRaises(OSError):
+                        Resident().forward()
 
     def test_phone_probe_distinguishes_missing_listener_from_failed_probe(self):
         header = b'Proto Recv-Q Send-Q Local Address Foreign Address State\n'
