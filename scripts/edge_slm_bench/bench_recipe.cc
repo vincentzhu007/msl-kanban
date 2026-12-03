@@ -89,10 +89,21 @@ int main(int argc,char **argv) {
   auto model=MSLLMCreateModel(); if (!model) return 3;
   auto start=Clock::now(); auto status=MSLLMBuildModel(model,argv[1]);
   printf("BUILD status=%d ms=%.6f rss_before_kib=%ld rss_loaded_kib=%ld\n",status,ms(start,Clock::now()),before,rss_kib());
-  if (status!=kMSLLM_SUCCESS) { MSLLMDestroyModel(&model); return 4; }
+  if (status!=kMSLLM_SUCCESS) {
+    printf("ABORT exit=4 count=0 expected_output=%d finish_reason=-1 generate_status=%d\n",options.output,status);
+    fflush(stdout);
+    MSLLMDestroyModel(&model);
+    return 4;
+  }
   MSLLMGenerationConfig cfg{}; cfg.max_new_tokens=options.output; cfg.do_sample=false;
   cfg.temperature=1; cfg.top_k=1; cfg.top_p=1; cfg.repetition_penalty=1;
-  if (MSLLMSetGenerationConfig(model,cfg)!=kMSLLM_SUCCESS) { MSLLMDestroyModel(&model); return 5; }
+  status=MSLLMSetGenerationConfig(model,cfg);
+  if (status!=kMSLLM_SUCCESS) {
+    printf("ABORT exit=5 count=0 expected_output=%d finish_reason=-1 generate_status=%d\n",options.output,status);
+    fflush(stdout);
+    MSLLMDestroyModel(&model);
+    return 5;
+  }
   printf("INIT {\"model_init_ms\":%.6f}\n",ms(init_start,Clock::now()));
   for (int words : {options.input}) {
     std::string prompt;
@@ -109,7 +120,12 @@ int main(int argc,char **argv) {
       double decode=s.count>1 ? ms(s.first,s.last) : -1;
       printf("RESULT {\"hello_repetitions\":%d,\"prompt_bytes\":%zu,\"run\":%d,\"warmup\":%s,\"status\":%d,\"finish_reason\":%d,\"output_callbacks\":%d,\"ttft_ms\":%.6f,\"decode_ms\":%.6f,\"decode_tps\":%.6f,\"total_ms\":%.6f,\"rss_after_kib\":%ld,\"process_hwm_kib\":%ld}\n",words,prompt.size(),run,run==0?"true":"false",status,s.reason,s.count,first,decode,decode>0?(s.count-1)*1000.0/decode:0.0,ms(s.start,end),rss_kib(),ru_status==0?ru.ru_maxrss:-1L);
       fflush(stdout);
-      if (status!=kMSLLM_SUCCESS || s.count!=options.output) { MSLLMDestroyModel(&model); return 6; }
+      if (status!=kMSLLM_SUCCESS || s.count!=options.output) {
+        printf("ABORT exit=6 count=%d expected_output=%d finish_reason=%d generate_status=%d\n",s.count,options.output,s.reason,status);
+        fflush(stdout);
+        MSLLMDestroyModel(&model);
+        return 6;
+      }
 
     }
   }
