@@ -1,0 +1,10 @@
+12-03 12:09:35.497 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] >>> exec sha256sum args=["/data/storage/el2/base/haps/entry/files/daily-qwen25-15b-msl-w4a16-kirin9020.msl"]
+
+12-03 12:09:35.497 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] >>> exec sha256sum args=["/data/storage/el2/base/haps/entry/files/daily-qwen25-15b-msl-w4a16-kirin9020.msl"]
+
+12-03 12:09:35.497 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] >>> exec sha256sum args=["/data/storage/el2/base/haps/entry/files/daily-qwen25-15b-msl-w4a16-kirin9020.msl"]
+
+12-03 12:09:35.497 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] >>> exec sha256sum args=["/data/storage/el2/base/haps/entry/files/daily-qwen25-15b-msl-w4a16-kirin9020.msl"]
+12-03 12:09:40.568 40851 45582 I A00001/com.example.binrunner/BinRunner: [2930159e] STREAM 0 stdout 3733323663663261336338356465323236333431633364663839373630373936313133356138366537656332396132313035313166383165643966616465613620202f646174612f73746f726167652f656c322f626173652f686170732f656e7472792f66696c65732f6461696c792d7177656e32352d3135622d6d736c2d77346131362d6b6972696e393032302e6d736c0a
+12-03 12:09:40.649 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] <<< exit=0 timedOut=false timeoutSec=110 streamChunks=1
+12-03 12:09:40.652 40851 40851 I A00001/com.example.binrunner/BinRunner: [2930159e] <<< END
