@@ -37,3 +37,12 @@ docker compose logs --tail 30 runner
 手动运行仓库 `Dog connectivity` workflow。它确认执行环境是 Docker，检查设备列表，并对每个设备执行只读 shell echo。结果通过不代表模型推理、文件传输、BinRunner 或性能采样已验证。
 
 当前 workflow 仅手动触发；绑定私有仓库的可信工作流，不接收来自不可信 PR 的执行任务。不要同时运行其他会占用同一手机的评测任务。
+
+## Daily 设备竞争与回读
+
+Daily 在 `WAIT_DEVICE` 阶段最多等待设备锁 300 秒，再开始准备、部署和测量。
+任务配置可用 `device_lease_wait_seconds` 调整等待预算（0–1800 秒）；超时记录
+`DeviceBusyError` 和设备占用原因，不删除锁、不抢占正在运行的任务。
+
+SafeSession 将执行器的 `@/name` / `@/bin/name` 回读参数转换为 PushServer 文件名，
+同时拒绝目录穿越。工具回读仍需核对官方 SHA256；传输成功本身不代表身份校验成功。

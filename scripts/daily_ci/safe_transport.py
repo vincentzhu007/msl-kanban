@@ -392,7 +392,9 @@ class SafeSession:
             if len(args) != 3:
                 raise SafeTransportError('pull expects the remote name and a local path')
             try:
-                result = pull_file(self.port, args[1], args[2], transfer_timeout=timeout)
+                # The executor uses CLI sandbox paths; PushServer accepts basenames.
+                remote = sandbox_basename(args[1]) if args[1].startswith('@/') else args[1]
+                result = pull_file(self.port, remote, args[2], transfer_timeout=timeout)
             except TimeoutError as error:
                 raise subprocess.TimeoutExpired(args, timeout) from error
             except SafeStop as error:

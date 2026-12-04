@@ -17,7 +17,7 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 import uuid
 
-from recipe_ci.execution import device_lease, execute
+from recipe_ci.execution import DeviceBusyError, device_lease, execute
 from recipe_ci.device_ready import awake_device
 from recipe_ci.planner import resolve, write_new
 from recipe_ci.recipe import load, digest, sha256_file, require
@@ -496,7 +496,9 @@ def run(repo, recipe_path, config, day, force=False):
         if 'package_lock' in config:
             write_json(task / 'package-lock.json', config['package_lock'])
         # Shared across all daily tasks: preparation/deployment must also own the device lease.
-        with device_lease(root / 'leases', env['device']['serial']):
+        update(stage='WAIT_DEVICE')
+        with device_lease(root / 'leases', env['device']['serial'],
+                          wait_seconds=config.get('device_lease_wait_seconds', 300)):
             update(stage='PREPARE')
             actual_os = device_output(env, ['param', 'get', 'const.ohos.fullname'])
             require(actual_os == env['device']['os_version'], 'Device OS differs from configured environment')
@@ -571,7 +573,9 @@ def run(repo, recipe_path, config, day, force=False):
     except Exception as error:
         # Full errors stay on dog; the public status contains only stage and exception type.
         (task / 'error.txt').write_text(str(error))
-        if isinstance(error, DeviceOfflineError):
+        if isinstance(error, DeviceBusyError):
+            reason = '测试真机被其他任务占用，等待超时；未抢占设备，未执行测量。'
+        elif isinstance(error, DeviceOfflineError):
             reason = '测试真机离线（hdc 无法连接），未执行测量，未发布新的性能结果。'
         elif status['stage'] == 'EXPORT_MODEL':
             reason = '当日 master daily 模型生成失败；未回退旧模型，完整日志保存在 dog。'

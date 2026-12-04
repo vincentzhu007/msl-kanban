@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import time
+import math
 import uuid
 
 from bench_common.runner import run_profile
@@ -17,15 +19,29 @@ from .binrunner_compat import require_cli_hap_aligned
 from .sha256sum_deploy import ensure_sha256sum
 
 
+class DeviceBusyError(RuntimeError):
+    """The device remained leased for the entire acquisition budget."""
+
+
 @contextmanager
-def device_lease(root, serial):
+def device_lease(root, serial, wait_seconds=0):
+    if (isinstance(wait_seconds, bool) or not isinstance(wait_seconds, (int, float))
+            or not math.isfinite(wait_seconds) or not 0 <= wait_seconds <= 1800):
+        raise ValueError('Device lease wait must be between 0 and 1800 seconds')
+    deadline = time.monotonic() + wait_seconds
     root.mkdir(parents=True, exist_ok=True)
     name = hashlib.sha256(serial.encode()).hexdigest() + '.lock'
     with (root / name).open('a') as stream:
-        try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise RuntimeError('Device is already leased by another recipe task') from error
+        while True:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as error:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise DeviceBusyError(
+                        f'Device is already leased by another recipe task (waited {wait_seconds}s)') from error
+                time.sleep(min(1, remaining))
         try:
             yield
         finally:
