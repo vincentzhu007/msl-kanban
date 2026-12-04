@@ -109,6 +109,13 @@ def _host_tool(prebuilt=None, native=None, env=None):
     return output, digest
 
 
+def _pull_remote(transport):
+    """Official binrunner pull needs '@/sha256sum'; SafeTransport pull needs 'sha256sum'."""
+    if transport is not None:
+        return DEVICE_NAME
+    return "@/" + DEVICE_NAME
+
+
 def ensure_sha256sum(env, transport=None, log_dir=None, prebuilt=None):
     """Make sure files/sha256sum on the device matches the official tool hash."""
     log_dir = Path(log_dir) if log_dir is not None else Path(env["output_root"]) / "verification"
@@ -116,7 +123,7 @@ def ensure_sha256sum(env, transport=None, log_dir=None, prebuilt=None):
     pull_dest = log_dir / "device-sha256sum"
     if pull_dest.exists():
         pull_dest.unlink()
-    pulled = _invoke(env, ["pull", "@/" + DEVICE_NAME, str(pull_dest)], transport=transport, timeout=60)
+    pulled = _invoke(env, ["pull", _pull_remote(transport), str(pull_dest)], transport=transport, timeout=60)
     (log_dir / "sha256sum-pull.log").write_text((pulled.stdout or "") + "\n" + (pulled.stderr or ""))
     if pulled.returncode == 0 and pull_dest.is_file() and sha256_file(pull_dest) == OFFICIAL_SHA256SUM_SHA256:
         (log_dir / "sha256sum-deployed.txt").write_text(
@@ -133,7 +140,7 @@ def ensure_sha256sum(env, transport=None, log_dir=None, prebuilt=None):
         transport.push_host(str(host_tool), log_dir / "sha256sum-push.log")
     if pull_dest.exists():
         pull_dest.unlink()
-    verify = _invoke(env, ["pull", "@/" + DEVICE_NAME, str(pull_dest)], transport=transport, timeout=60)
+    verify = _invoke(env, ["pull", _pull_remote(transport), str(pull_dest)], transport=transport, timeout=60)
     (log_dir / "sha256sum-pull-after.log").write_text((verify.stdout or "") + "\n" + (verify.stderr or ""))
     if verify.returncode != 0 or not pull_dest.is_file() or sha256_file(pull_dest) != digest:
         raise RuntimeError(f"sha256sum pull-back hash mismatch; see {log_dir}")
