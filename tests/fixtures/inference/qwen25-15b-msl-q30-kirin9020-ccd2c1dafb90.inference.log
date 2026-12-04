@@ -1,0 +1,48 @@
+META model.name=model
+META model.version=1.0.0
+META model.dtype=fp16
+META arch.name=qwen2.5-1.5b
+META arch.num_layers=28
+META arch.hidden_size=1536
+META arch.intermediate_size=8960
+META arch.num_heads=12
+META arch.num_kv_heads=2
+META arch.head_dim=128
+META arch.vocab_size=151936
+META arch.max_position_embeddings=32768
+META arch.tie_word_embeddings=1
+META npu.max_length=2048
+META npu.chunk_size=64
+META npu.scale_gp_size=32
+META npu.embedding_quant=1
+META npu.q4_0_weight_layout=q4_0_nzf_compact_phase4
+META npu.embedding_format=W4A16
+META npu.om_weight_dir=weights
+SPEC {"protocol_version":1,"context_tokens":2048,"input_tokens":1024,"output_tokens":128,"repetitions":10,"threads":4,"batch":64,"input_tokens_source":"recipe-verification-evidence"}
+MODEL_BYTES 722863616
+PID 31161 MONOTONIC_MS 7458600810.871398
+WALL_MS 1796294043774.239014 MONOTONIC_MS 7458600810.886398
+MEMORY_BASELINE scope=before_model_create pid=31161
+PHASE baseline_start monotonic_ms=7458600810.891867
+PHASE baseline_end monotonic_ms=7458620812.414679
+[INFO]  nnrt: [perf] GetInstance(dlopen): 37.9159ms
+[INFO]  nnrt: NNDevice_GetAllDevicesID returned 1 devices
+[INFO]  nnrt: Selected device HIAI_F with ID 8987859593747354028
+[INFO]  nnrt: Model output 0 name: output_0_enum_shape_graph/case0_0
+[INFO]  nnrt: Model contract check passed (63 inputs / 1 outputs, interleaved KV)
+[INFO]  nnrt: Model logits width 151936, embedding vocab 151936, sampling vocab 151936
+[INFO]  nnrt: [perf] BuildModel: 1906.27ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/embedding: 0.001093ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/rope_sin: 0.546719ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/rope_cos: 0.645ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/attention_mask: 12.4087ms
+[INFO]  nnrt: [perf] LoadCpuBuffers: 13.6539ms
+[INFO]  nnrt: [perf] KVCacheAlloc: 44.088ms
+[INFO]  nnrt: [perf] CreateTensors: 74.1908ms
+[INFO]  nnrt: [perf] KVReset: 1.43656ms
+[INFO]  nnrt: SingleGraphDecoder::Build succeeded
+BUILD status=0 ms=2091.778282 rss_before_kib=56020 rss_loaded_kib=159116
+INIT {"model_init_ms":2091.902188}
+PHASE inference run=1 monotonic_ms=7458622904.910304
+PHASE end run=1 monotonic_ms=7458627018.231554
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":1,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3295.407500,"decode_ms":726.618906,"decode_tps":11.009898,"total_ms":4113.321250,"rss_after_kib":159160,"process_hwm_kib":159160}

@@ -12,6 +12,49 @@ import time
 from .metrics import validate_rows
 
 
+ABORT_LINE = re.compile(
+    r"(?m)^ABORT exit=(-?\d+) count=(-?\d+) expected_output=(-?\d+) "
+    r"finish_reason=(-?\d+) generate_status=(-?\d+)\s*$"
+)
+
+
+def protocol_terminal_error(log, expected, backend):
+    """Return a message when the log already shows a terminal measurement failure."""
+    abort = ABORT_LINE.search(log)
+    if abort:
+        exit_code, count, expected_output, finish_reason, generate_status = abort.groups()
+        return (
+            "Worker aborted before DESTROY: exit=%s count=%s expected_output=%s "
+            "finish_reason=%s generate_status=%s" % (
+                exit_code, count, expected_output, finish_reason, generate_status)
+        )
+    rows = [json.loads(line[7:]) for line in log.splitlines() if line.startswith("RESULT ")]
+    output_tokens = expected["output_tokens"]
+    for row in rows:
+        callbacks = row.get("output_callbacks")
+        reason = row.get("finish_reason")
+        if backend == "llama":
+            valid = (
+                row.get("status") == 0
+                and callbacks == output_tokens
+                and row.get("input_tokens") == expected.get("input_tokens")
+                and row.get("eog_tokens") == 0
+            )
+        else:
+            valid = row.get("status") == 0 and callbacks == output_tokens and reason == 3
+        if not valid:
+            if callbacks != output_tokens or (backend != "llama" and reason != 3):
+                return (
+                    "Inference ended early: run=%s output_callbacks=%s expected_output=%s "
+                    "finish_reason=%s" % (row.get("run"), callbacks, output_tokens, reason)
+                )
+            return "Inference failed; see inference.log"
+    build = re.search(r"BUILD status=(-?\d+)", log)
+    if (build and int(build[1]) != 0) or "ERROR " in log or "[ERROR]" in log:
+        return "Inference failed; see inference.log"
+    return None
+
+
 def run_profile(profile, argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("device", "port", "binrunner", "output", "binary", "model", "log"):
@@ -29,21 +72,31 @@ def run_profile(profile, argv=None):
     prefix = ["python3", "-m", "binrunner", "-t", args.device, "-p", args.port]
     stop = threading.Event()
     errors = queue.Queue()
+    seen_worker = {"value": False}
 
     def shell(command):
         return subprocess.run(["hdc", "-t", args.device, "shell", command],
                               check=True, capture_output=True, text=True, timeout=8).stdout
+
+    def list_workers():
+        try:
+            processes = [line.split() for line in shell("ps -A -o PID,COMM").splitlines()]
+        except subprocess.TimeoutExpired:
+            return None
+        pids = [r[0] for r in processes if len(r) == 2 and
+                r[1].strip("[]") == profile["process"] and r[0].isdigit()]
+        if len(pids) > 1:
+            raise RuntimeError("Multiple matching workers; cannot attribute memory")
+        if pids:
+            seen_worker["value"] = True
+        return pids
 
     def sample_memory():
         index = 0
         try:
             while not stop.is_set():
                 try:
-                    processes = [line.split() for line in shell("ps -A -o PID,COMM").splitlines()]
-                    pids = [r[0] for r in processes if len(r) == 2 and
-                            r[1].strip("[]") == profile["process"] and r[0].isdigit()]
-                    if len(pids) > 1:
-                        raise RuntimeError("Multiple matching workers; cannot attribute memory")
+                    pids = list_workers()
                     if pids:
                         pid = pids[0]
                         group = f"cat /proc/{pid}/cgroup; " if profile.get("require_thawed") else ""
@@ -109,9 +162,9 @@ def run_profile(profile, argv=None):
                 continue
             log = (out / "inference.log").read_text()
             rows = [json.loads(line[7:]) for line in log.splitlines() if line.startswith("RESULT ")]
-            build = re.search(r"BUILD status=(-?\d+)", log)
-            if (build and int(build[1]) != 0) or any(r.get("status") != 0 for r in rows) or "ERROR " in log or "[ERROR]" in log:
-                raise RuntimeError("Inference failed; see inference.log")
+            early = protocol_terminal_error(log, expected, profile["backend"])
+            if early:
+                raise RuntimeError(early)
             print(json.dumps({"completed_runs": len(rows), "memory_samples": len(list(out.glob('memory-*.txt')))}), flush=True)
             if profile["completion"] in log:
                 validate_rows(rows, profile["backend"], expected["repetitions"], expected["input_tokens"], expected["output_tokens"])
@@ -122,6 +175,9 @@ def run_profile(profile, argv=None):
                     raise RuntimeError("No memory samples collected")
                 (out / "samples.json").write_text(json.dumps(rows, indent=2))
                 break
+            pids = list_workers()
+            if pids is not None and not pids and seen_worker["value"]:
+                raise RuntimeError("Worker process exited before completion; see inference.log")
         else:
             raise TimeoutError("Worker did not complete within timeout")
         if not (out / "samples.json").exists():

@@ -428,31 +428,51 @@ def completed_device_key(device, safe):
     return digest(device)
 
 
+def _stage_model_for_push(task, host_path, device_path):
+    """Give the push the locked basename so it lands at HAP 1.5.0 files root."""
+    host = Path(host_path)
+    name = sandbox_basename(device_path)
+    if host.name == name:
+        return host
+    deployed = Path(task) / name
+    try:
+        os.link(host, deployed)
+    except OSError:
+        shutil.copy2(host, deployed)
+    return deployed
+
+
 def deploy_files(env, config, task, probe, regenerated, transport):
-    """Push the probe and, for a regenerated model, the new package.
+    """Push the probe and the locked model (regenerated or frozen).
 
     transport=None keeps the official br push used by the existing tasks.
     A safe session never falls back to that CLI, including after a refusal,
     a timeout, or a bad sandbox hash.
+
+    regenerated is not the only switch for pushing the model. A frozen model
+    with host_path and device_path is also pushed, using the locked
+    device_path basename so HAP 1.5.0 opens it at files root.
     """
+    model = (env.get('artifacts') or {}).get('model') or {}
+    model_host = model.get('host_path')
+    model_device = model.get('device_path')
+    push_model = bool(regenerated or (model_host and model_device))
     if transport is not None:
         transport.probe()
         transport.push_host(probe, task / 'push.log')
-        if regenerated:
-            deployed = task / sandbox_basename(env['artifacts']['model']['device_path'])
-            os.link(env['artifacts']['model']['host_path'], deployed)
+        if push_model:
+            deployed = _stage_model_for_push(task, model_host, model_device)
             transport.push_host(deployed, task / 'push-model.log')
         return
     prefix = ['python3', '-m', 'binrunner', '-t', env['device']['serial'], '-p', env['device']['port']]
     ensure_forward(env, config.get('binrunner_device_port', 8888))
     run_command(prefix + ['push', str(probe)], task / 'push.log', cwd=env['binrunner'])
-    if regenerated:
+    if push_model:
         # BinRunner push defaults to basename; match the locked device path exactly.
-        deployed = task / Path(env['artifacts']['model']['device_path']).name
-        os.link(env['artifacts']['model']['host_path'], deployed)
+        deployed = _stage_model_for_push(task, model_host, model_device)
         push_with_resume(prefix + ['push', str(deployed)], task / 'push-model.log',
                          cwd=env['binrunner'],
-                         size_bytes=Path(env['artifacts']['model']['host_path']).stat().st_size)
+                         size_bytes=Path(model_host).stat().st_size)
 
 
 def run(repo, recipe_path, config, day, force=False):

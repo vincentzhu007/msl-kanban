@@ -158,8 +158,13 @@ def aa_start_shell(run_id, timeout_sec, cmdline):
 
 
 def decode_hilog_stream(text, run_id):
-    stdout_parts = []
-    stderr_parts = []
+    """Decode one or more hilog dumps, keeping one payload per (channel, sequence).
+
+    Official CLI HilogParser drops STREAM blocks already seen for a sequence.
+    SafeTransport concatenates periodic `hilog -x` snapshots, so the same
+    STREAM line can appear twice; appending both would duplicate stdout.
+    """
+    chunks = {}
     exit_code = None
     marker = f'[{run_id}] '
     for line in (text or '').splitlines():
@@ -172,10 +177,14 @@ def decode_hilog_stream(text, run_id):
                 payload = bytes.fromhex(chunk.group(3))
             except ValueError:
                 continue
-            (stdout_parts if chunk.group(2) == 'stdout' else stderr_parts).append(payload)
+            key = (chunk.group(2), int(chunk.group(1)))
+            if key not in chunks:
+                chunks[key] = payload
         matched = re.search(r'<<< exit=(-?\d+)', body)
         if matched:
             exit_code = matched.group(1)
+    stdout_parts = [chunks[key] for key in sorted(chunks, key=lambda item: item[1]) if key[0] == 'stdout']
+    stderr_parts = [chunks[key] for key in sorted(chunks, key=lambda item: item[1]) if key[0] == 'stderr']
     stdout = b''.join(stdout_parts).decode('utf-8', 'replace')
     stderr = b''.join(stderr_parts).decode('utf-8', 'replace')
     return stdout, stderr, exit_code

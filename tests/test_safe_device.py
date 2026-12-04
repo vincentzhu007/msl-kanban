@@ -19,8 +19,8 @@ from daily_ci.safe_br_io import (
 )
 from daily_ci.safe_transport import (
     DETACHED_WORKER_NOTE, SafeSession, aa_start_shell, choose_host_port, decode_hilog_stream,
-    listening_tcp_ports, open_safe_session, parse_forwards, parse_proc_net_tcp, plan_host_port,
-    refuse_serial, requires_safe_norestart,
+    hashes_from_output, listening_tcp_ports, open_safe_session, parse_forwards, parse_proc_net_tcp,
+    plan_host_port, refuse_serial, requires_safe_norestart,
 )
 from daily_ci.workflow_tasks import ORIGINAL_FIVE, SCHEDULED, select_tasks
 from recipe_ci.execution import execute
@@ -614,6 +614,99 @@ class OfficialPathTests(unittest.TestCase):
                 self.assertNotIn(banned, blob)
             self.assertEqual(private['environment']['device']['serial'], '127.0.0.1:2000')
             self.assertNotEqual(private['environment']['device']['serial'], '127.0.0.1:3000')
+
+    def test_decode_hilog_stream_dedups_q30_and_keeps_w4a16(self):
+        q30_path = ROOT / 'tests/fixtures/hilog-q30-1049928f.txt'
+        w16_path = ROOT / 'tests/fixtures/hilog-w4a16-2930159e.txt'
+        self.assertEqual(
+            hashlib.sha256(q30_path.read_bytes()).hexdigest(),
+            '594633d837adcaaf3b89d7af15f4610ea65a50fb65be4b8e07a3e5bd71b0c491',
+        )
+        self.assertEqual(
+            hashlib.sha256(w16_path.read_bytes()).hexdigest(),
+            'f01baedd067c02a3ecce95528e8b1b68b5721c8e41b763bcc2241dd4ac2e3f9d',
+        )
+        expected_q30 = '0e0172a815f00cda12203621a7fa393f79e1743ae3cc2c544b78b3ece90a1f7d'
+        expected_w16 = '7326cf2a3c85de226341c3df897607961135a86e7ec29a210511f81ed9fadea6'
+        stdout, _stderr, code = decode_hilog_stream(q30_path.read_text(), '1049928f')
+        self.assertEqual(code, '0')
+        self.assertEqual(hashes_from_output(stdout), [expected_q30])
+        stdout, _stderr, code = decode_hilog_stream(w16_path.read_text(), '2930159e')
+        self.assertEqual(code, '0')
+        self.assertEqual(hashes_from_output(stdout), [expected_w16])
+
+    def test_frozen_model_is_pushed_on_safe_transport_when_not_regenerated(self):
+        pushed = []
+
+        class Transport:
+            def probe(self):
+                return {'reachable': True, 'host': '127.0.0.1', 'port': 19147}
+
+            def push_host(self, path, log):
+                pushed.append((Path(path).name, Path(log).name))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp) / 'recipe-llama'
+            probe.write_bytes(b'probe')
+            model = Path(tmp) / 'qwen2.5-0.5b-instruct-q4_0.gguf'
+            model.write_bytes(b'model')
+            env = {
+                'device': {'serial': SERIAL, 'port': '19147'},
+                'binrunner': '/assets/binrunner',
+                'artifacts': {'model': {
+                    'host_path': str(model),
+                    'device_path': '@/qwen2.5-0.5b-instruct-q4_0.gguf',
+                }},
+            }
+            with patch('daily_ci.pipeline.ensure_forward', side_effect=AssertionError('ensure_forward')), \
+                 patch('daily_ci.pipeline.run_command', side_effect=AssertionError('br')), \
+                 patch('daily_ci.pipeline.push_with_resume', side_effect=AssertionError('br retry')):
+                deploy_files(env, {}, Path(tmp), probe, False, Transport())
+            self.assertEqual(pushed, [
+                ('recipe-llama', 'push.log'),
+                ('qwen2.5-0.5b-instruct-q4_0.gguf', 'push-model.log'),
+            ])
+
+    def test_official_cli_pushes_frozen_model_to_files_root_basename(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp) / 'recipe-llama'
+            probe.write_bytes(b'probe')
+            model = Path(tmp) / 'qwen2.5-0.5b-instruct-q4_0.gguf'
+            model.write_bytes(b'model')
+            env = {
+                'device': {'serial': SERIAL, 'port': '19159'},
+                'binrunner': tmp,
+                'artifacts': {'model': {
+                    'host_path': str(model),
+                    'device_path': '@/qwen2.5-0.5b-instruct-q4_0.gguf',
+                }},
+            }
+            with patch('daily_ci.pipeline.ensure_forward', side_effect=lambda *args: calls.append(('forward', args))), \
+                 patch('daily_ci.pipeline.run_command', side_effect=lambda cmd, log, **_k: calls.append(('run', cmd, Path(log).name))), \
+                 patch('daily_ci.pipeline.push_with_resume', side_effect=lambda cmd, log, **k: calls.append(('resume', cmd, Path(log).name, k.get('size_bytes')))):
+                deploy_files(env, {'binrunner_device_port': 8888}, Path(tmp), probe, False, None)
+        self.assertEqual(calls[0][0], 'forward')
+        self.assertEqual(calls[1][0], 'run')
+        self.assertEqual(calls[1][1][:4], ['python3', '-m', 'binrunner', '-t'])
+        self.assertEqual(Path(calls[1][1][-1]).name, 'recipe-llama')
+        self.assertEqual(calls[1][2], 'push.log')
+        self.assertEqual(calls[2][0], 'resume')
+        self.assertEqual(Path(calls[2][1][-1]).name, 'qwen2.5-0.5b-instruct-q4_0.gguf')
+        self.assertEqual(calls[2][2], 'push-model.log')
+        self.assertEqual(calls[2][3], 5)
+
+    def test_llama_daily_config_uses_files_root_model_path(self):
+        config = json.loads((ROOT / 'config/daily/qwen25-05b-llama-q40-kirin9020.json').read_text())
+        self.assertEqual(
+            config['environment']['artifacts']['model']['device_path'],
+            '@/qwen2.5-0.5b-instruct-q4_0.gguf',
+        )
+        self.assertEqual(
+            config['environment']['artifacts']['probe']['device_path'],
+            '@/bin/recipe-msl',
+        )
+
 
 
 PROC_HEADER = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n'
