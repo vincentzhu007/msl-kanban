@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "id": "daily-20261205-qwen25-05b-msl-w4a16-kirin9020-47461493521-1",
+  "date": "2026-12-05",
+  "recipe_id": "qwen25-05b-msl-w4a16-kirin9020",
+  "recipe_sha256": "4c2f7ab22a96c067feedd30d9d62c507c237cbee47abb2769bd2708fc7074a72",
+  "comparison_key": "e19864fdf92525984e2e04325e2da2211a83b728df266cfbba292166dd7de769",
+  "framework": "MSL-LLM NPU",
+  "build_commit": "c5b4db7a2eb2cbf0e1f0873cc604ecb84fd3e835",
+  "backend": {
+    "name": "msl",
+    "target": "npu",
+    "options": {}
+  },
+  "spec": {
+    "model": "Qwen2.5-0.5B-Instruct",
+    "quantization": "{\"format\": \"q4_0\"}",
+    "soc": "Kirin9020",
+    "context": 2048,
+    "input_tokens": 1024,
+    "output_tokens": 128,
+    "consecutive_runs": 10,
+    "between_runs_wait_seconds": 0,
+    "warmup_in_this_process": 0
+  },
+  "model": {
+    "name": "Qwen2.5-0.5B-Instruct",
+    "variant": "instruct",
+    "sha256": "571aed4ffeaade129071bc46d80d2754acf63ba48f8e2508098a682e53a7d2fa",
+    "bytes": 295213568,
+    "context_tokens": 2048,
+    "quantization": {
+      "format": "q4_0"
+    }
+  },
+  "timing": {
+    "ttft_ms": {
+      "p90": 900.050625,
+      "median": 892.7817970000001,
+      "min": 822.975782,
+      "max": 901.609062
+    },
+    "decode_ms": {
+      "p90": 2876.143906,
+      "median": 2870.036406,
+      "min": 2866.66375,
+      "max": 2876.22625
+    },
+    "total_ms": {
+      "p90": 3770.682656,
+      "median": 3764.661953,
+      "min": 3692.972969,
+      "max": 3776.369375
+    },
+    "decode_tps": {
+      "p90": 44.292463,
+      "median": 44.25031,
+      "min": 44.15508,
+      "max": 44.302371
+    },
+    "prefill_total_ms": {
+      "p90": 900.050625,
+      "median": 892.7817970000001,
+      "min": 822.975782,
+      "max": 901.609062
+    }
+  },
+  "memory": {
+    "graph_kib": {
+      "sampled_peak": 309532,
+      "inference_sampled_peak": 309532,
+      "stable_median": 309532.0,
+      "stable_min": 309532,
+      "stable_max": 309532
+    },
+    "total_pss_kib": {
+      "sampled_peak": 472941,
+      "inference_sampled_peak": 409304,
+      "stable_median": 409282.5,
+      "stable_min": 409175,
+      "stable_max": 409304
+    },
+    "samples": 16,
+    "stable_samples": 8,
+    "sample_interval_median_ms": 3597.741455078125,
+    "total_includes_graph": true,
+    "baseline_pss_kib": {
+      "median": 38940,
+      "min": 38872,
+      "max": 39006,
+      "samples": 5,
+      "scope": "same PID before MSLLMCreateModel; first 2 seconds excluded"
+    },
+    "net_pss_kib": {
+      "sampled_peak": 434001,
+      "inference_sampled_peak": 370364,
+      "stable_median": 370342.5,
+      "stable_min": 370235,
+      "stable_max": 370364
+    },
+    "ram_method": "pre-model-create-pss-v1",
+    "stable_definition": "Complete samples within decode runs 2..N; device clock aligned",
+    "peak_scope": "Observed samples only; short peaks may be missed",
+    "measurement_version": 1
+  },
+  "samples": [
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 1,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 822.975782,
+      "decode_ms": 2869.932031,
+      "decode_tps": 44.251919,
+      "total_ms": 3692.972969,
+      "rss_after_kib": 151820,
+      "process_hwm_kib": 151820
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 2,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 873.209688,
+      "decode_ms": 2866.66375,
+      "decode_tps": 44.302371,
+      "total_ms": 3739.957188,
+      "rss_after_kib": 151832,
+      "process_hwm_kib": 151832
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 3,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 898.670625,
+      "decode_ms": 2867.305,
+      "decode_tps": 44.292463,
+      "total_ms": 3766.0625,
+      "rss_after_kib": 151832,
+      "process_hwm_kib": 151832
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 4,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 900.050625,
+      "decode_ms": 2876.22625,
+      "decode_tps": 44.15508,
+      "total_ms": 3776.369375,
+      "rss_after_kib": 151836,
+      "process_hwm_kib": 151836
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 5,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 892.484219,
+      "decode_ms": 2876.143906,
+      "decode_tps": 44.156344,
+      "total_ms": 3768.71625,
+      "rss_after_kib": 151840,
+      "process_hwm_kib": 151840
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 6,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 893.079375,
+      "decode_ms": 2870.8725,
+      "decode_tps": 44.237423,
+      "total_ms": 3764.008906,
+      "rss_after_kib": 151840,
+      "process_hwm_kib": 151840
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 7,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 883.821094,
+      "decode_ms": 2870.140781,
+      "decode_tps": 44.248701,
+      "total_ms": 3754.05125,
+      "rss_after_kib": 151848,
+      "process_hwm_kib": 151848
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 8,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 901.609062,
+      "decode_ms": 2868.981094,
+      "decode_tps": 44.266587,
+      "total_ms": 3770.682656,
+      "rss_after_kib": 151856,
+      "process_hwm_kib": 151856
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 9,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 888.56125,
+      "decode_ms": 2868.454375,
+      "decode_tps": 44.274715,
+      "total_ms": 3757.092656,
+      "rss_after_kib": 151852,
+      "process_hwm_kib": 151852
+    },
+    {
+      "hello_repetitions": 1024,
+      "prompt_bytes": 6144,
+      "run": 10,
+      "warmup": false,
+      "status": 0,
+      "finish_reason": 3,
+      "output_callbacks": 128,
+      "ttft_ms": 893.288125,
+      "decode_ms": 2871.935157,
+      "decode_tps": 44.221054,
+      "total_ms": 3765.315,
+      "rss_after_kib": 151852,
+      "process_hwm_kib": 151852
+    }
+  ],
+  "memory_samples": [
+    {
+      "file": "memory-0000.txt",
+      "start_epoch_ms": 1796434484873.2075,
+      "end_epoch_ms": 1796434485557.765,
+      "graph_kib": 0,
+      "total_pss_kib": 38872,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": true,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0001.txt",
+      "start_epoch_ms": 1796434488662.336,
+      "end_epoch_ms": 1796434489102.8347,
+      "graph_kib": 0,
+      "total_pss_kib": 38932,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": true,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0002.txt",
+      "start_epoch_ms": 1796434492199.989,
+      "end_epoch_ms": 1796434492663.1758,
+      "graph_kib": 0,
+      "total_pss_kib": 38940,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": true,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0003.txt",
+      "start_epoch_ms": 1796434495760.91,
+      "end_epoch_ms": 1796434496210.2578,
+      "graph_kib": 0,
+      "total_pss_kib": 38940,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": true,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0004.txt",
+      "start_epoch_ms": 1796434499303.2183,
+      "end_epoch_ms": 1796434499744.5122,
+      "graph_kib": 0,
+      "total_pss_kib": 39006,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": true,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0005.txt",
+      "start_epoch_ms": 1796434502811.8923,
+      "end_epoch_ms": 1796434503316.2043,
+      "graph_kib": 309532,
+      "total_pss_kib": 472941,
+      "stable_decode": false,
+      "fully_in_inference": false,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0006.txt",
+      "start_epoch_ms": 1796434506409.6338,
+      "end_epoch_ms": 1796434506908.7444,
+      "graph_kib": 309532,
+      "total_pss_kib": 409237,
+      "stable_decode": false,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0007.txt",
+      "start_epoch_ms": 1796434510003.6377,
+      "end_epoch_ms": 1796434510528.8623,
+      "graph_kib": 309532,
+      "total_pss_kib": 409249,
+      "stable_decode": false,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0008.txt",
+      "start_epoch_ms": 1796434513617.1973,
+      "end_epoch_ms": 1796434514132.0059,
+      "graph_kib": 309532,
+      "total_pss_kib": 409252,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0009.txt",
+      "start_epoch_ms": 1796434517222.7957,
+      "end_epoch_ms": 1796434517736.1282,
+      "graph_kib": 309532,
+      "total_pss_kib": 409278,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0010.txt",
+      "start_epoch_ms": 1796434520829.2031,
+      "end_epoch_ms": 1796434521324.3428,
+      "graph_kib": 309532,
+      "total_pss_kib": 409282,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0011.txt",
+      "start_epoch_ms": 1796434524421.1025,
+      "end_epoch_ms": 1796434524928.9336,
+      "graph_kib": 309532,
+      "total_pss_kib": 409283,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0012.txt",
+      "start_epoch_ms": 1796434528016.4917,
+      "end_epoch_ms": 1796434528535.194,
+      "graph_kib": 309532,
+      "total_pss_kib": 409283,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0013.txt",
+      "start_epoch_ms": 1796434531614.5435,
+      "end_epoch_ms": 1796434532123.0432,
+      "graph_kib": 309532,
+      "total_pss_kib": 409302,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0014.txt",
+      "start_epoch_ms": 1796434535312.6099,
+      "end_epoch_ms": 1796434535819.363,
+      "graph_kib": 309532,
+      "total_pss_kib": 409304,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    },
+    {
+      "file": "memory-0015.txt",
+      "start_epoch_ms": 1796434539333.9429,
+      "end_epoch_ms": 1796434539848.4448,
+      "graph_kib": 309532,
+      "total_pss_kib": 409175,
+      "stable_decode": true,
+      "fully_in_inference": true,
+      "baseline_sample": false,
+      "pid": 60028,
+      "baseline_scope": "before_model_create"
+    }
+  ],
+  "latency_p90_method": "nearest-rank; max for n=5",
+  "input_tokens_source": "recipe-verification-evidence",
+  "source": "daily 真机评测 · GitHub Actions",
+  "baseline_eligible": false,
+  "verification": {
+    "probe_spec": true,
+    "artifact_identity": true,
+    "environment_qualified": false
+  },
+  "protocol_note": "Daily MSL 运行库与本次重编译探针；当天 master daily 导出工具及算子重新生成模型。上下文2048、输入1024、输出128，同进程连续10次，无预热；总PSS包含Graph。温度/频率未锁定，不自动批准性能基线。 RAM已扣除同PID创建模型前的PSS中位数；原始总PSS保留。初始化包含模型创建。",
+  "initialization": {
+    "model_init_ms": 894.231093,
+    "samples": 1,
+    "scope": "Backend/model/context/sampler or generation config ready; excludes process startup; filesystem cache uncontrolled"
+  },
+  "timing_scope": {
+    "ttft": "Generate request to first token; excludes model initialization",
+    "prefill": "unavailable: runtime stage timing not exposed",
+    "prefill_total": "Tokenizer + input evaluation + first-token sampling/callback overhead; identical to TTFT; excludes initialization"
+  },
+  "device_comparison_key": "92e20edefb23d83c681cf77fe3fd15c9df574a828ac0b31a485478587ad62532",
+  "device": "dog-kirin9020",
+  "daily": {
+    "commit": "c5b4db7a2eb2cbf0e1f0873cc604ecb84fd3e835",
+    "source_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261205/master_20261205010016_c5b4db7a2eb2cbf0e1f0873cc604ecb84fd3e835_newest/lite/ohos_aarch64/mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "sha256": "d3d470a096b9b36a4e1052075ae77360c9b78256cb06f66d519d9d38f50b4202",
+    "model_generation": "master_daily",
+    "daily_components": {
+      "exporter": {
+        "filename": "mslite_llm-0.2.0-py3-none-any.whl",
+        "sha256": "36e13280bced95bca6b320ca8a95d80b1a7f9823fa5cf07fc43f43e7402fbb1a"
+      },
+      "operator_plugin": {
+        "filename": "mslite_llm_ops-0.1.0-py3-none-any.whl",
+        "sha256": "e06c7b5a26f859c3eefd85d4eb79e8f835af12020117fa6b41e0d94257892f1d"
+      },
+      "operators": {
+        "filename": "mslite_llm_ops_kirin_ubuntu_x86_64.run",
+        "sha256": "ed9b93f69071476401d3f587a9dfc1ee99d4cbaf5dd4a37cd529f09f6fd517a5"
+      }
+    },
+    "code_commit": "c0c0b33f1974a4d3e473e505ed253856a5744fba",
+    "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/47461493521"
+  }
+}
