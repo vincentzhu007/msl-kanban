@@ -1,0 +1,15 @@
+{
+  "id": "daily-20261205-qwen3-4b-msl-s16s4-kirin9030-47461493521-1",
+  "date": "20261205",
+  "recipe_id": "qwen3-4b-msl-s16s4-kirin9030",
+  "code_commit": "c0c0b33f1974a4d3e473e505ed253856a5744fba",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/47461493521",
+  "status": "FAILED",
+  "stage": "DEPLOY",
+  "started_at": "2026-12-05T09:45:16.986590+08:00",
+  "build_commit": "c5b4db7a2eb2cbf0e1f0873cc604ecb84fd3e835",
+  "build_sha256": "d3d470a096b9b36a4e1052075ae77360c9b78256cb06f66d519d9d38f50b4202",
+  "error_type": "CalledProcessError",
+  "reason": "任务未通过校验，未发布新的性能结果。",
+  "finished_at": "2026-12-05T10:08:31.054489+08:00"
+}
