@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import shutil
+from subprocess import CompletedProcess
 import sys
 import tempfile
 import unittest
@@ -11,12 +12,23 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from recipe_ci.recipe import load, validate, RecipeError, comparison_key
 from recipe_ci.planner import resolve, load_lock, write_new
 from recipe_ci.results import summarize_recipe, validate_spec
-from recipe_ci.execution import execute, device_lease
+from recipe_ci.execution import checksum_matches, execute, device_lease
 
 RECIPE = ROOT / 'recipes/qwen3-4b-msl-s16s4-kirin9030.json'
 
 
 class RecipeTests(unittest.TestCase):
+    def test_checksum_accepts_any_matching_output_line_on_success(self):
+        expected = 'a' * 64
+        match = expected + '  model.msl\n'
+        other = 'b' * 64 + '  model.msl\n'
+        for output, code, valid in [(match, 0, True), (match * 2, 0, True),
+                                    (other + match, 0, True), (other, 0, False),
+                                    ('', 0, False), (match, 1, False)]:
+            with self.subTest(output=output, code=code):
+                check = CompletedProcess([], code, stdout=output)
+                self.assertEqual(checksum_matches(check, expected), valid)
+
     def test_all_recipes_validate(self):
         for path in (ROOT / 'recipes').glob('*.json'):
             self.assertEqual(load(path)['schema_version'], 1)

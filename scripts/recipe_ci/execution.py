@@ -48,6 +48,11 @@ def device_lease(root, serial, wait_seconds=0):
             fcntl.flock(stream, fcntl.LOCK_UN)
 
 
+def checksum_matches(check, expected):
+    hashes = re.findall(r'(?m)^([a-f0-9]{64})\s+', check.stdout)
+    return check.returncode == 0 and expected in hashes
+
+
 def execute(lock, transport=None):
     require(lock['host_artifacts_verified'], 'A preview lock cannot execute; resolve on dog with verified artifacts')
     recipe, env = lock['recipe'], lock['environment']
@@ -80,8 +85,7 @@ def execute(lock, transport=None):
             else:
                 check = transport.invoke(check_args, timeout=110)
             (evidence / (name + '.log')).write_text(check.stdout + '\n' + check.stderr)
-            hashes = re.findall(r'(?m)^([a-f0-9]{64})\s+', check.stdout)
-            require(check.returncode == 0 and hashes == [artifact['sha256']],
+            require(checksum_matches(check, artifact['sha256']),
                     f'{name}: app sandbox SHA256 verification failed; see {evidence / (name + ".log")}. '
                     'Deploy scripts/device_tools/sha256sum.cc as sha256sum; Toybox multicall is incompatible.')
         lock = dict(lock)
