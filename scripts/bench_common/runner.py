@@ -1,6 +1,7 @@
 """Collect detached BinRunner workers without stopping memory sampling on pull timeout."""
 import argparse
 import json
+import math
 from pathlib import Path
 import queue
 import re
@@ -10,6 +11,14 @@ import threading
 import time
 
 from .metrics import validate_rows
+
+
+PSS_INTERVAL_SECONDS = 1.0
+
+
+def next_sample_tick(previous_tick, now):
+    periods = max(1, math.ceil((now - previous_tick) / PSS_INTERVAL_SECONDS))
+    return previous_tick + periods * PSS_INTERVAL_SECONDS
 
 
 def run_profile(profile, argv=None):
@@ -36,8 +45,10 @@ def run_profile(profile, argv=None):
 
     def sample_memory():
         index = 0
+        tick = None
         try:
             while not stop.is_set():
+                poll_started = time.monotonic()
                 try:
                     processes = [line.split() for line in shell("ps -A -o PID,COMM").splitlines()]
                     pids = [r[0] for r in processes if len(r) == 2 and
@@ -45,6 +56,8 @@ def run_profile(profile, argv=None):
                     if len(pids) > 1:
                         raise RuntimeError("Multiple matching workers; cannot attribute memory")
                     if pids:
+                        if tick is None:
+                            tick = poll_started
                         pid = pids[0]
                         group = f"cat /proc/{pid}/cgroup; " if profile.get("require_thawed") else ""
                         data = shell(group + f"date +%s%N; hidumper --mem {pid}; date +%s%N")
@@ -54,7 +67,12 @@ def run_profile(profile, argv=None):
                         index += 1
                 except subprocess.TimeoutExpired:
                     pass
-                stop.wait(.2)
+                if tick is None:
+                    stop.wait(.2)
+                else:
+                    now = time.monotonic()
+                    tick = next_sample_tick(tick, now)
+                    stop.wait(tick - now)
         except Exception as error:
             errors.put(error)
 

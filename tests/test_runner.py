@@ -8,10 +8,15 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from bench_common.runner import run_profile
+from bench_common.runner import next_sample_tick, run_profile
 
 
 class RunnerTests(unittest.TestCase):
+    def test_pss_sampling_keeps_one_second_ticks_and_skips_overruns(self):
+        self.assertEqual(next_sample_tick(10.0, 10.66), 11.0)
+        self.assertEqual(next_sample_tick(11.0, 12.2), 13.0)
+        self.assertEqual(next_sample_tick(13.0, 15.0), 15.0)
+
     def test_pull_timeout_does_not_abort_collection(self):
         fixture = ROOT / 'reports/qwen3-9030-daily-20261026/pr-validation/results-aligned'
         with tempfile.TemporaryDirectory() as tmp:
