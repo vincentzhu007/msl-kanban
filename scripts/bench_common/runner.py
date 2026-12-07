@@ -16,6 +16,10 @@ from .metrics import validate_rows
 PSS_INTERVAL_SECONDS = 1.0
 
 
+class EarlyEOSError(RuntimeError):
+    """A completed MSL generation ended before the requested output length."""
+
+
 def next_sample_tick(previous_tick, now):
     periods = max(1, math.ceil((now - previous_tick) / PSS_INTERVAL_SECONDS))
     return previous_tick + periods * PSS_INTERVAL_SECONDS
@@ -130,6 +134,13 @@ def run_profile(profile, argv=None):
             build = re.search(r"BUILD status=(-?\d+)", log)
             if (build and int(build[1]) != 0) or any(r.get("status") != 0 for r in rows) or "ERROR " in log or "[ERROR]" in log:
                 raise RuntimeError("Inference failed; see inference.log")
+            if profile["backend"] == "msl":
+                for row in rows:
+                    actual = row.get("output_callbacks")
+                    target = expected["output_tokens"]
+                    if (row.get("finish_reason") == 1 and type(actual) is int and 0 <= actual < target
+                            and type(row.get("run")) is int):
+                        raise EarlyEOSError(f"第 {row['run']} 轮提前 EOS，输出回调 {actual}/{target} 次。")
             print(json.dumps({"completed_runs": len(rows), "memory_samples": len(list(out.glob('memory-*.txt')))}), flush=True)
             if profile["completion"] in log:
                 validate_rows(rows, profile["backend"], expected["repetitions"], expected["input_tokens"], expected["output_tokens"])

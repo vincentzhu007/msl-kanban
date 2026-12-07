@@ -18,6 +18,7 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 import uuid
 
+from bench_common.runner import EarlyEOSError
 from recipe_ci.execution import DeviceBusyError, device_lease, execute
 from recipe_ci.device_ready import awake_device
 from recipe_ci.planner import resolve, write_new
@@ -643,7 +644,9 @@ def run(repo, recipe_path, config, day, force=False):
     except Exception as error:
         # Full errors stay on dog; the public status contains only stage and exception type.
         (task / 'error.txt').write_text(str(error))
-        if isinstance(error, DeviceBusyError):
+        if isinstance(error, EarlyEOSError):
+            reason = str(error)
+        elif isinstance(error, DeviceBusyError):
             reason = '测试真机被其他任务占用，等待超时；未抢占设备，未执行测量。'
         elif isinstance(error, DeviceOfflineError):
             reason = '测试真机离线（hdc 无法连接），未执行测量，未发布新的性能结果。'

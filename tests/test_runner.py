@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from bench_common.runner import next_sample_tick, run_profile
+from bench_common.runner import EarlyEOSError, next_sample_tick, run_profile
 
 
 class RunnerTests(unittest.TestCase):
@@ -81,6 +81,26 @@ class RunnerTests(unittest.TestCase):
             self.assertGreaterEqual(len(pulls), 2)
             self.assertFalse(transport.closed)
             self.assertTrue((out / 'samples.json').exists())
+
+    def test_early_eos_fails_on_first_pull_without_destroy_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'run'
+            profile = dict(device='test', port='1', binrunner=tmp, output=str(out),
+                           binary='probe', model='model', log='result.log',
+                           process='worker', backend='msl', completion='DESTROY status=0')
+            pulls = []
+            def execute(command, **kwargs):
+                if 'pull' in command:
+                    pulls.append(command)
+                    self.assertEqual(len(pulls), 1)
+                    row = dict(run=1, status=0, finish_reason=1, output_callbacks=9)
+                    (out / 'inference.log').write_text('RESULT ' + json.dumps(row) + '\n')
+                return subprocess.CompletedProcess(command, 0, 'WORKER_PID 123', '')
+
+            with patch('bench_common.runner.subprocess.run', side_effect=execute):
+                with self.assertRaisesRegex(EarlyEOSError, '第 1 轮提前 EOS，输出回调 9/128'):
+                    run_profile(profile, ['--initial-wait', '0', '--poll-interval', '.01'])
+            self.assertFalse((out / 'samples.json').exists())
 
     def test_frozen_worker_invalidates_measurement(self):
         with tempfile.TemporaryDirectory() as tmp:
