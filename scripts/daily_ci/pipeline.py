@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import time
 import subprocess
 import tarfile
@@ -24,7 +25,7 @@ from recipe_ci.recipe import load, digest, sha256_file, require
 from recipe_ci.results import summarize_recipe, unstable_baseline_warning
 from .model_export import cleanup_task_workdir, export_model, source_manifest
 from .safe_transport import (
-    SAFE_TASKS, SafeTransportError, listening_tcp_ports, open_safe_session, plan_host_port,
+    SAFE_TASKS, SafeTransportError, conflicting_workers, listening_tcp_ports, open_safe_session, plan_host_port,
     read_fport_listing, requires_safe_norestart, sandbox_basename,
 )
 
@@ -216,6 +217,65 @@ def device_output(env, command):
         detail = (output or completed.stderr.strip()).splitlines()[0]
         raise DeviceOfflineError('Device unreachable via hdc: ' + detail)
     return output
+
+
+# HDC product models, shared by all physical handsets of each supported SKU.
+POOL_MODEL = {'Kirin9020': 'PLR-AL00', 'Kirin9030': 'SGT-AL00'}
+
+
+@contextlib.contextmanager
+def daily_device(root, env, wait_seconds, prefer_usb):
+    device = env['device']
+    fallback = device['serial']
+    model = POOL_MODEL.get(device['pool'])
+    if prefer_usb and model and re.fullmatch(r'127\.0\.0\.1:\d+', fallback):
+        try:
+            listing = subprocess.check_output(['hdc', 'list', 'targets', '-v'], text=True, timeout=10)
+        except (subprocess.SubprocessError, OSError):
+            listing = ''
+        targets = sorted({fields[0] for line in listing.splitlines() if
+                          len(fields := line.split()) >= 3 and fields[1:3] == ['USB', 'Connected']
+                          and re.fullmatch(r'[A-Za-z0-9_-]+', fields[0])})
+        for serial in targets:
+            candidate = dict(device, serial=serial)
+            probe = dict(env, device=candidate)
+            with contextlib.ExitStack() as leases:
+                try:
+                    leases.enter_context(device_lease(root, serial))
+                    if device_output(probe, ['param', 'get', 'const.product.model']) != model:
+                        continue
+                    version = device_output(probe, ['param', 'get', 'const.ohos.fullname'])
+                    if not version.startswith('OpenHarmony-'):
+                        continue
+                    bundle = device_output(probe, ['bm', 'dump', '-n', 'com.example.binrunner'])
+                    if not bundle.startswith('com.example.binrunner:'):
+                        continue
+                    processes = device_output(probe, ['ps', '-A', '-o', 'PID,COMM'])
+                    if conflicting_workers(processes):
+                        continue
+                except (DeviceBusyError, DeviceOfflineError, subprocess.SubprocessError, OSError):
+                    continue
+                device.update(serial=serial, os_version=version)
+                yield 'USB'
+                return
+    with device_lease(root, fallback, wait_seconds=wait_seconds):
+        yield 'configured'
+
+
+@contextlib.contextmanager
+def usb_forward(env, remote_port):
+    # A switched handset cannot take ownership of the configured phone's host port.
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = str(sock.getsockname()[1])
+    env['device']['port'] = port
+    ensure_forward(env, remote_port)
+    try:
+        yield
+    finally:
+        subprocess.run(['hdc', '-t', env['device']['serial'], 'fport', 'rm',
+                        'tcp:' + port, 'tcp:' + str(remote_port)], timeout=15,
+                       capture_output=True)
 
 
 def ensure_forward(env, remote_port):
@@ -428,7 +488,7 @@ def completed_device_key(device, safe):
     return digest(device)
 
 
-def deploy_files(env, config, task, probe, regenerated, transport):
+def deploy_files(env, config, task, probe, regenerated, transport, *, fixed_model=None):
     """Push the probe and, for a regenerated model, the new package.
 
     transport=None keeps the official br push used by the existing tasks.
@@ -450,9 +510,12 @@ def deploy_files(env, config, task, probe, regenerated, transport):
         # BinRunner push defaults to basename; match the locked device path exactly.
         deployed = task / Path(env['artifacts']['model']['device_path']).name
         os.link(env['artifacts']['model']['host_path'], deployed)
-        push_with_resume(prefix + ['push', str(deployed)], task / 'push-model.log',
-                         cwd=env['binrunner'],
-                         size_bytes=Path(env['artifacts']['model']['host_path']).stat().st_size)
+    elif fixed_model is not None:
+        deployed = fixed_model
+    else:
+        return
+    push_with_resume(prefix + ['push', str(deployed)], task / 'push-model.log',
+                     cwd=env['binrunner'], size_bytes=deployed.stat().st_size)
 
 
 def run(repo, recipe_path, config, day, force=False):
@@ -497,9 +560,10 @@ def run(repo, recipe_path, config, day, force=False):
             write_json(task / 'package-lock.json', config['package_lock'])
         # Shared across all daily tasks: preparation/deployment must also own the device lease.
         update(stage='WAIT_DEVICE')
-        with device_lease(root / 'leases', env['device']['serial'],
-                          wait_seconds=config.get('device_lease_wait_seconds', 300)):
-            update(stage='PREPARE')
+        with daily_device(root / 'leases', env, config.get('device_lease_wait_seconds', 300),
+                          os.environ.get('DAILY_PREFER_USB') == '1') as selection, contextlib.ExitStack() as stack:
+            update(stage='PREPARE', device_selection=selection)
+            write_json(task / 'selected-device.json', dict(env['device'], selection=selection))
             actual_os = device_output(env, ['param', 'get', 'const.ohos.fullname'])
             require(actual_os == env['device']['os_version'], 'Device OS differs from configured environment')
             safe = requires_safe_norestart(config, recipe['id'])
@@ -510,7 +574,7 @@ def run(repo, recipe_path, config, day, force=False):
                     env, config, listing_text=read_fport_listing(env['device']['serial']),
                     listeners=listening_tcp_ports())['host_port']
                 env['device']['port'] = str(planned_port)
-            device_key = completed_device_key(env['device'], safe)
+            device_key = completed_device_key(env['device'], safe or selection == 'USB')
             source_identity = digest(source_manifest(Path(config['model_generation']['source_model']))) if backend == 'msl' and config.get('model_generation') else None
             key = digest({'source_model': source_identity, 'build': build, 'recipe': recipe, 'code': code, 'device': device_key, 'day': day, 'model_generation': config.get('model_generation')})
             marker = root / 'completed' / (key + '.json')
@@ -520,6 +584,8 @@ def run(repo, recipe_path, config, day, force=False):
                 write_json(repo / 'kanban/data' / (result['id'] + '.json'), result)
                 update(status='SKIPPED', result_id=result['id'], stage='ARCHIVED')
                 return 0
+            if selection == 'USB' and not safe:
+                stack.enter_context(usb_forward(env, config.get('binrunner_device_port', 8888)))
             session = (open_safe_session(env, config, task, planned_port)
                        if safe else contextlib.nullcontext(None))
             with session as transport:
@@ -548,16 +614,20 @@ def run(repo, recipe_path, config, day, force=False):
                     env['native'] = str(Path(config['native']))
                 env['artifacts']['probe'] = {'host_path': str(probe), 'device_path': '@/' + probe.name, 'sha256': sha256_file(probe)}
                 env['artifacts']['runtime'] = {'host_path': str(archive), 'sha256': build['sha256']}
+                stage_fixed_model = selection == 'USB' and not regenerated
+                if stage_fixed_model:
+                    model = env['artifacts']['model']
+                    model['device_path'] = '@/' + Path(model['host_path']).name
                 lock = resolve(recipe, env)
                 write_new(task / 'resolved-recipe.json', lock)
                 write_json(task / 'environment.json', env)
                 write_json(task / 'recipe.json', recipe)
                 processes = device_output(env, ['ps', '-A', '-o', 'PID,COMM'])
-                require(not any(line.split()[-1].strip('[]') in {'recipe-msl', 'recipe-llama', 'edge-llama'}
-                                for line in processes.splitlines() if line.split()), 'Device worker still running')
+                require(not conflicting_workers(processes), 'Device worker still running')
                 update(stage='DEPLOY')
                 with awake_device(env['device']['serial']):
-                    deploy_files(env, config, task, probe, regenerated, transport)
+                    deploy_files(env, config, task, probe, regenerated, transport,
+                                 fixed_model=Path(model['host_path']) if stage_fixed_model else None)
                 update(stage='MEASURE')
                 output = execute(lock, transport=transport)
             update(stage='VALIDATE')

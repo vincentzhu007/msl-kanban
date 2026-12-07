@@ -373,6 +373,7 @@ jobs:
         env:
           TASK: ${{ matrix.task }}
           DAILY_DATE: ${{ inputs.date }}
+          DAILY_PREFER_USB: '1'
           FORCE: ${{ inputs.force }}
         shell: bash
         run: |

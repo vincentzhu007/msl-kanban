@@ -138,7 +138,7 @@ class PackageLockTests(unittest.TestCase):
                      patch('daily_ci.pipeline.urlopen', side_effect=AssertionError('network forbidden')):
                     self.assertEqual(run(repo, ROOT / 'recipes' / (task_id + '.json'), config, SCHEDULED_RUN_DAY), 1)
                 discover.assert_not_called()
-                lease.assert_called_once_with(root / 'leases', SERIAL)
+                lease.assert_called_once_with(root / 'leases', SERIAL, wait_seconds=300)
                 task = next((root / 'tasks').iterdir())
                 saved = json.loads((task / 'package-lock.json').read_text())
                 self.assertEqual(saved, config['package_lock'])

@@ -46,3 +46,7 @@ Daily 在 `WAIT_DEVICE` 阶段最多等待设备锁 300 秒，再开始准备、
 
 SafeSession 将执行器的 `@/name` / `@/bin/name` 回读参数转换为 PushServer 文件名，
 同时拒绝目录穿越。工具回读仍需核对官方 SHA256；传输成功本身不代表身份校验成功。
+
+### Daily 真机选择
+
+Daily 在 dog 上通过 `hdc list targets -v` 发现已连接的 USB 真机。按任务芯片池匹配产品型号（Kirin9020 为 PLR-AL00，Kirin9030 为 SGT-AL00），持有同一把设备租约完成部署和评测，并记录实测系统版本。直连设备离线、已被租用、已有评测进程或缺少 BinRunner 时，尝试其他匹配的 USB 设备，最后使用任务配置中的远程 HDC 地址。每次任务的选择记录保存在 dog 任务目录的 `selected-device.json`，已开始的任务全程使用同一设备。
