@@ -1,6 +1,6 @@
 import {baselineLabel} from './ram-method.mjs';
 import {quantizationLabel} from './summary-model.mjs';
-import {metrics,trendRamMethod,trendGroups,trendPoints,improvement,baselineHistory,trendTaskStates,trendScale,isBugRegression} from './trends.mjs';
+import {annotationOffset,metrics,trendRamMethod,trendGroups,trendPoints,improvement,baselineHistory,trendTaskStates,trendScale,isBugRegression} from './trends.mjs';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':v.toFixed(2);
@@ -105,6 +105,17 @@ function draw(){
    if(i%Math.max(1,Math.ceil(points.length/8))===0||i===points.length-1)svg+=`<text x="${x(i)}" y="${H-18}" text-anchor="middle">${p.date.slice(5)}</text>`;
   });
   $('trend-chart').innerHTML=svg+'</svg><div class="trend-tooltip" role="tooltip" hidden></div>';
+  const occupied = [];
+  for (const label of $('trend-chart').querySelectorAll('.trend-annotation')) {
+   const box = label.getBBox();
+   const dy = annotationOffset(box, occupied, 2, H-57);
+   if (dy === null) {
+    label.remove(); // The point tooltip and history still show the value.
+    continue;
+   }
+   if (dy) label.setAttribute('y', Number(label.getAttribute('y')) + dy);
+   occupied.push({x:box.x, y:box.y + dy, width:box.width, height:box.height});
+  }
   attachTooltips();
  }
  const deltaLabel=v=>v===null?'—':Math.abs(v)<=5?`基本持平（${v>=0?'+':''}${v.toFixed(2)}%）`:`${isBugRegression(v)?'BUG · ':''}${v>0?'提升':'劣化'} ${Math.abs(v).toFixed(1)}%`;

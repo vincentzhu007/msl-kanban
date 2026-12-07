@@ -137,3 +137,17 @@ export function trendScale(values, metric, reference){
 
 // Tolerance avoids missing the exact 10% boundary through floating-point rounding.
 export function isBugRegression(delta){return Number.isFinite(delta)&&delta<=-10+1e-9;}
+
+/** Choose the nearest free vertical slot, keeping the label inside the plot. */
+export function annotationOffset(box, occupied, top, bottom) {
+ const gap = 4, step = box.height + gap;
+ for (let lane = 0; lane * step <= bottom - top; lane++) {
+  for (const dy of lane ? [-lane * step, lane * step] : [0]) {
+   const y = box.y + dy;
+   if (y < top || y + box.height > bottom) continue;
+   if (occupied.every(b => box.x + box.width + gap <= b.x || b.x + b.width + gap <= box.x ||
+       y + box.height + gap <= b.y || b.y + b.height + gap <= y)) return dy;
+  }
+ }
+ return null;
+}

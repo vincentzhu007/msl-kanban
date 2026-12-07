@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {metrics,seriesKey,trendPoints,weekStart,improvement} from '../kanban/static/trends.mjs';
+import {annotationOffset,metrics,seriesKey,trendPoints,weekStart,improvement} from '../kanban/static/trends.mjs';
 import {quantizationLabel} from '../kanban/static/summary-model.mjs';
 const run=(id,value,n=10)=>({id,recipe_id:'m',spec:{model:'q',soc:'k',consecutive_runs:n},timing:{decode_tps:{p90:value}}});
 const job=(date,id,status='SUCCEEDED',hour='03')=>({date,started_at:`${date}T${hour}:00:00+08:00`,result_id:id,status});
@@ -113,4 +113,12 @@ test('unstable baseline net is omitted from the trusted RAM trend and raw PSS st
  assert.equal(metrics.ram_raw.get({memory}), 2);
  const trusted = {memory:{ram_method:'pre-model-create-pss-v1',net_pss_kib:{stable_median:1024},total_pss_kib:{stable_median:2048}}};
  assert.equal(metrics.ram.get(trusted), 1);
+});
+
+test('nearby regression labels with opposite anchors occupy separate rows',()=>{
+ const first={x:780,y:94,width:105,height:16};
+ const second={x:815,y:93,width:105,height:16};
+ assert.equal(annotationOffset(second,[first],2,303),-20);
+ assert.equal(annotationOffset(second,[first],90,303),40);
+ assert.equal(annotationOffset({...second,x:900},[first],2,303),0);
 });
