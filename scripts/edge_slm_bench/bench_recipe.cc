@@ -109,7 +109,8 @@ int main(int argc,char **argv) {
       double decode=s.count>1 ? ms(s.first,s.last) : -1;
       printf("RESULT {\"hello_repetitions\":%d,\"prompt_bytes\":%zu,\"run\":%d,\"warmup\":%s,\"status\":%d,\"finish_reason\":%d,\"output_callbacks\":%d,\"ttft_ms\":%.6f,\"decode_ms\":%.6f,\"decode_tps\":%.6f,\"total_ms\":%.6f,\"rss_after_kib\":%ld,\"process_hwm_kib\":%ld}\n",words,prompt.size(),run,run==0?"true":"false",status,s.reason,s.count,first,decode,decode>0?(s.count-1)*1000.0/decode:0.0,ms(s.start,end),rss_kib(),ru_status==0?ru.ru_maxrss:-1L);
       fflush(stdout);
-      if (status!=kMSLLM_SUCCESS || s.count!=options.output) { MSLLMDestroyModel(&model); return 6; }
+      // The host validates natural EOS against the recipe's minimum on every RESULT.
+      if (status!=kMSLLM_SUCCESS || (s.reason != kMSLLM_FINISHED_BY_EOS && s.count != options.output)) { MSLLMDestroyModel(&model); return 6; }
 
     }
   }

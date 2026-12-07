@@ -73,10 +73,13 @@ def validate(recipe):
     require(isinstance(recipe['device_pool'], str) and bool(recipe['device_pool']), 'Missing device pool')
     work = recipe['workload']
     keys(work, ['context_tokens', 'input_tokens', 'output_tokens', 'repetitions', 'warmup_runs',
-                'generation', 'prompt', 'input_verification'])
+                'generation', 'prompt', 'input_verification'], ['min_output_tokens'])
     integer(work['context_tokens'], 2, 131072, 'context_tokens')
     integer(work['input_tokens'], 1, 131071, 'input_tokens')
     integer(work['output_tokens'], 2, 131071, 'output_tokens')
+    if 'min_output_tokens' in work:
+        require(backend['name'] == 'msl', 'Minimum EOS length requires MSL')
+        integer(work['min_output_tokens'], 2, work['output_tokens'], 'min_output_tokens')
     integer(work['repetitions'], 2, 100, 'repetitions')
     require(work['input_tokens'] + work['output_tokens'] <= work['context_tokens'], 'Token budget exceeds context')
     require(work['context_tokens'] == model['context_tokens'], 'Frozen model context must match workload')

@@ -137,13 +137,14 @@ def run_profile(profile, argv=None):
             if profile["backend"] == "msl":
                 for row in rows:
                     actual = row.get("output_callbacks")
-                    target = expected["output_tokens"]
+                    target = expected.get("min_output_tokens", expected["output_tokens"])
                     if (row.get("finish_reason") == 1 and type(actual) is int and 0 <= actual < target
                             and type(row.get("run")) is int):
                         raise EarlyEOSError(f"第 {row['run']} 轮提前 EOS，输出回调 {actual}/{target} 次。")
             print(json.dumps({"completed_runs": len(rows), "memory_samples": len(list(out.glob('memory-*.txt')))}), flush=True)
             if profile["completion"] in log:
-                validate_rows(rows, profile["backend"], expected["repetitions"], expected["input_tokens"], expected["output_tokens"])
+                validate_rows(rows, profile["backend"], expected["repetitions"], expected["input_tokens"],
+                              expected["output_tokens"], expected.get("min_output_tokens"))
                 if "workload" in profile:
                     from recipe_ci.results import validate_spec
                     validate_spec(log, expected, profile["backend_options"])

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from bench_common.metrics import validate_rows
 from bench_common.runner import EarlyEOSError, next_sample_tick, run_profile
 
 
@@ -81,6 +82,22 @@ class RunnerTests(unittest.TestCase):
             self.assertGreaterEqual(len(pulls), 2)
             self.assertFalse(transport.closed)
             self.assertTrue((out / 'samples.json').exists())
+
+    def test_q30_eos_minimum(self):
+        recipe = json.loads((ROOT / 'recipes/qwen25-15b-msl-q30-kirin9020.json').read_text())
+        work = recipe['workload']
+        for actual, reason, accepted in [(4, 1, False), (5, 1, True), (9, 1, True),
+                                         (9, 3, False), (128, 3, True), (129, 1, False)]:
+            with self.subTest(actual=actual, reason=reason):
+                row = dict(run=1, status=0, output_callbacks=actual, finish_reason=reason,
+                           ttft_ms=1, decode_ms=1, decode_tps=1, total_ms=2)
+                args = ([row], 'msl', 1, work['input_tokens'], work['output_tokens'],
+                        work['min_output_tokens'])
+                if accepted:
+                    validate_rows(*args)
+                else:
+                    with self.assertRaises(ValueError):
+                        validate_rows(*args)
 
     def test_early_eos_fails_on_first_pull_without_destroy_marker(self):
         with tempfile.TemporaryDirectory() as tmp:

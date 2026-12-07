@@ -6,17 +6,21 @@ import statistics
 import warnings
 
 
-def validate_rows(rows, backend="msl", count=5, input_tokens=1024, output_tokens=128):
+def validate_rows(rows, backend="msl", count=5, input_tokens=1024, output_tokens=128, min_output_tokens=None):
     if len(rows) != count or [r.get("run") for r in rows] != list(range(1, count + 1)):
         raise ValueError(f"Expected {count} ordered, unique runs")
     for row in rows:
-        valid = row.get("status") == 0 and row.get("output_callbacks") == output_tokens
+        actual = row.get("output_callbacks")
+        valid = type(actual) is int and actual == output_tokens
         if backend == "llama":
             valid &= row.get("input_tokens") == input_tokens and row.get("eog_tokens") == 0
         else:
-            valid &= row.get("finish_reason") == 3
+            if row.get("finish_reason") == 1 and min_output_tokens is not None:
+                valid = type(actual) is int and min_output_tokens <= actual <= output_tokens
+            else:
+                valid &= row.get("finish_reason") == 3
             valid &= row.get("hello_repetitions", input_tokens) == input_tokens
-        if not valid:
+        if row.get("status") != 0 or not valid:
             raise ValueError(f"Invalid generation result: {row}")
         for key in ("ttft_ms", "decode_ms", "total_ms", "decode_tps"):
             if not math.isfinite(row[key]) or row[key] < 0:

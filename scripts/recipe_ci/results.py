@@ -51,7 +51,8 @@ def summarize_recipe(recipe, directory, *, legacy=False, log_name='inference.log
     backend = recipe['backend']['name']
     rows = json.loads((directory / samples_name).read_text())
     log = (directory / log_name).read_text()
-    validate_rows(rows, backend, work['repetitions'], work['input_tokens'], work['output_tokens'])
+    validate_rows(rows, backend, work['repetitions'], work['input_tokens'], work['output_tokens'],
+                  work.get('min_output_tokens'))
     if not legacy:
         validate_spec(log, work, recipe['backend']['options'])
     memory = read_memory(directory, log, rows, memory_pattern, skip_invalid=False)
