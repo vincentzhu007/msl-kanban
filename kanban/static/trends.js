@@ -90,8 +90,7 @@ function draw(){
    svg+=`<circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="${color(p)}" stroke="white" stroke-width="1.5"/><circle class="trend-hit" data-point="${i}" style="--point-color:${color(p)}" data-tooltip="${esc(tip)}" cx="${x(i)}" cy="${y(p.value)}" r="14" fill="transparent" tabindex="0" role="img" aria-label="${esc(tip)}"/>`;
    const d=deltaFor(p),prior=previous?deltaFor(previous):null;
    if(d!==null&&Math.abs(d)>5&&(prior===null||Math.sign(prior)!==Math.sign(d)||Math.abs(prior)<=5||isBugRegression(d)&&!isBugRegression(prior))){
-    const anchor=i>points.length-3?'end':'start';
-    svg+=`<text class="trend-annotation" x="${x(i)}" y="${Math.max(22,y(p.value)-18)}" text-anchor="${anchor}" style="fill:${color(p)}">${isBugRegression(d)?'BUG · ':''}${p.date.slice(5)} ${d>0?'提升':'劣化'} ${Math.abs(d).toFixed(1)}%</text>`;
+    svg+=`<text class="trend-annotation" x="${x(i)}" y="${Math.max(22,y(p.value)-18)}" text-anchor="middle" data-point-y="${y(p.value)}" style="fill:${color(p)}">${isBugRegression(d)?'BUG · ':''}${p.date.slice(5)} ${d>0?'提升':'劣化'} ${Math.abs(d).toFixed(1)}%</text>`;
    }
    if(p===last)svg+=`<text class="trend-annotation" x="${x(i)}" y="${y(p.value)+24}" text-anchor="end" style="fill:${color(p)}">${fmt(p.value)}</text>`;
   });
@@ -107,6 +106,12 @@ function draw(){
   $('trend-chart').innerHTML=svg+'</svg><div class="trend-tooltip" role="tooltip" hidden></div>';
   const occupied = [];
   for (const label of $('trend-chart').querySelectorAll('.trend-annotation')) {
+   const pointX = Number(label.getAttribute('x'));
+   const isEvent = label.hasAttribute('data-point-y');
+   if (isEvent) {
+    const half = label.getBBox().width / 2;
+    label.setAttribute('x', Math.max(L + half, Math.min(W - R - half, pointX)));
+   }
    const box = label.getBBox();
    const dy = annotationOffset(box, occupied, 2, H-57);
    if (dy === null) {
@@ -114,6 +119,19 @@ function draw(){
     continue;
    }
    if (dy) label.setAttribute('y', Number(label.getAttribute('y')) + dy);
+   if (isEvent) {
+    const pointY = Number(label.dataset.pointY);
+    const edgeY = pointY > box.y + dy ? box.y + dy + box.height : box.y + dy;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', label.getAttribute('x'));
+    line.setAttribute('y1', edgeY);
+    line.setAttribute('x2', pointX);
+    line.setAttribute('y2', pointY + Math.sign(edgeY - pointY) * 5);
+    line.setAttribute('stroke', label.style.fill);
+    line.setAttribute('opacity', '0.55');
+    line.setAttribute('pointer-events', 'none');
+    label.ownerSVGElement.insertBefore(line, label.ownerSVGElement.querySelector('.trend-selection'));
+   }
    occupied.push({x:box.x, y:box.y + dy, width:box.width, height:box.height});
   }
   attachTooltips();
