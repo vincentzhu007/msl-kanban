@@ -14,3 +14,21 @@
 #stop-generation{border:1px solid #bdd3d0;background:#f0f7f5;color:var(--accent);border-radius:8px;font-weight:600;padding:7px 15px}#stop-generation:hover{background:#e3efec}
 
 #model-lifecycle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin:18px 0;background:#f1f7f6;border:1px solid #d6e5e2;border-radius:10px}#model-state{font-size:14px;color:#176d64}#model-state-help{font-size:12px;color:#62797d;margin:4px 0 0}#load-model{flex-shrink:0;background:white;border:1px solid #9dbdb6;border-radius:8px;padding:7px 14px;color:#176d64;font-weight:600}
+
+.experience-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 16px 22px;
+  border: 1px solid #c8dcd8;
+  border-left: 4px solid #28766b;
+  border-radius: 12px;
+  background: #f5faf8;
+}
+.experience-card[hidden] { display: none; }
+.experience-card strong { font-size: 18px; color: #224b44; }
+.experience-card p { margin: 2px 0 0; color: #506960; font-size: 13px; }
+.experience-card button { flex-shrink: 0; padding: 8px 14px; border: 1px solid #a4c3ba; border-radius: 8px; background: white; color: #155e52; font: inherit; cursor: pointer; }
+.experience-card button:disabled { cursor: default; }

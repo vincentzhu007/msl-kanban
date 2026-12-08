@@ -6,6 +6,10 @@
 <section class="hero"><canvas id="wave" aria-hidden="true"></canvas><div class="hero-copy"><div class="eyebrow">MindSpore Lite KANBAN / PLAYGROUND</div><h1>Playground<span>.</span></h1><p>在麒麟真机上运行 MindSpore Lite 模型</p></div>
 </section>
 <section class="deployment" aria-label="设备与模型"><div class="deployment-title"><strong>运行配置</strong><span>选择设备与已部署模型</span></div><label for="phone">手机类型<select id="phone"><option selected value="mate80-pro">Mate 80 Pro（kirin9030）</option><option value="mate70-pro">Mate 70 Pro（kirin9202）</option></select></label><label for="models">部署模型<select id="models" disabled><option value="">正在加载模型…</option></select></label></section>
+<article id="qwen4b-card" class="experience-card" aria-labelledby="qwen4b-name" hidden>
+  <div><strong id="qwen4b-name">Qwen3-4B</strong><p>Mate 80 Pro · 麒麟 9030 · S16S4</p></div>
+  <button id="choose-qwen4b" type="button">选择此模型</button>
+</article>
 <div class="status" data-state="loading"><span class="status-dot" aria-hidden="true"></span><div><strong id="connection" role="status">正在连接服务</strong><p id="connection-help">正在获取所选设备的部署模型。</p></div><button id="retry" hidden>重新连接</button></div>
 <section class="studio"><nav id="modes" aria-label="体验方式"><button data-mode="chat" aria-pressed="true"><b aria-hidden="true">◌</b>模型对话</button><button data-mode="api" aria-pressed="false"><b aria-hidden="true">⌘</b>API 调用</button><button data-mode="device" aria-pressed="false"><b aria-hidden="true">▯</b>真机 App</button></nav>
 <div id="chat"><div class="chat-head"><div><h2>模型对话</h2><p class="section-hint" id="chat-context">选好模型，就可以开始对话。</p></div><div class="chat-actions"><div class="view-switch" role="group" aria-label="消息显示方式"><button type="button" id="view-markdown" aria-pressed="true">Markdown</button><button type="button" id="view-raw" aria-pressed="false">Raw</button></div><button id="clear">清空对话</button></div></div>

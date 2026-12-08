@@ -1,8 +1,22 @@
-import asyncio, json, urllib.request, urllib.error
+import asyncio, json, os, urllib.request, urllib.error
 from websockets.asyncio.server import serve
 
 ALLOWED = {'https://msl-kanban.pages.dev', 'https://msl-kanban.vercel.app'}
 QWEN35 = 'Qwen3.5 · 3001（临时）'
+QWEN4 = 'Qwen3-4B'
+QWEN4_PORT = int(os.environ.get('PLAYGROUND_QWEN4B_PORT', '0'))
+
+
+def qwen4_registered():
+    if not QWEN4_PORT:
+        return False
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{QWEN4_PORT}/v1/models', timeout=2) as reply:
+            return any(item.get('id') == QWEN4 for item in json.load(reply)['data'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 async def handle(ws):
     if ws.request.headers.get('Origin') not in ALLOWED:
         await ws.close(1008, 'Origin not allowed')
@@ -17,6 +31,10 @@ async def handle(ws):
             raise ValueError('Invalid body')
         payload = json.dumps(body).encode() if body is not None else None
         port = 8083 if isinstance(body, dict) and body.get('model') == QWEN35 else 8081
+        if isinstance(body, dict) and body.get('model') == QWEN4:
+            if not QWEN4_PORT or msg.get('phone', 'mate80-pro') != 'mate80-pro':
+                raise ValueError('Qwen3-4B unavailable on selected phone')
+            port = QWEN4_PORT
         req = urllib.request.Request(f'http://127.0.0.1:{port}' + path, data=payload,
             headers={'Content-Type':'application/json', 'X-Phone-Type':msg.get('phone','mate80-pro')})
         queue = asyncio.Queue(maxsize=1024)
@@ -30,6 +48,8 @@ async def handle(ws):
                     if path == '/v1/models':
                         models = json.load(response)
                         models['data'].append({'object':'model', 'id':QWEN35, 'owned_by':'mslite', 'created':0})
+                        if msg.get('phone', 'mate80-pro') == 'mate80-pro' and qwen4_registered():
+                            models['data'].append({'object':'model', 'id':QWEN4, 'owned_by':'mslite', 'created':0})
                         put({'data':json.dumps(models, ensure_ascii=False)})
                     else:
                         for line in response:

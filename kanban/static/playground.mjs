@@ -64,7 +64,9 @@ let session = '', messages = [], busy = false, from = null;
 let activeMode = 'chat', online = false, startingScreen = false;
 let activeGeneration = null;
 let modelState = {state:'unloaded'};
-const residentModel = () => $('models').value.startsWith('Qwen3.5');
+const isQwen4B = id => id === 'Qwen3-4B' || id === 'mate80-pro/Qwen3-4B';
+let requested4B = false;
+const residentModel = () => $('models').value.startsWith('Qwen3.5') || isQwen4B($('models').value);
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('sample').textContent);
@@ -147,6 +149,13 @@ function controls() {
   $('clear').disabled = busy || !messages.length;
   $('start').disabled = busy || !online || !!session || preview || hosted;
   $('models').disabled = !online || busy || !!session || startingScreen;
+  const option = Array.from($('models').options).find(item => isQwen4B(item.value));
+  const selected = option && $('models').value === option.value;
+  const choose = $('choose-qwen4b');
+  $('qwen4b-card').hidden = $('phone').value !== 'mate80-pro';
+  choose.disabled = $('models').disabled || !option || selected;
+  choose.value = option?.value || '';
+  choose.textContent = !online ? '等待连接' : !option ? '待接入真机' : selected ? '已选择' : '选择此模型';
 }
 $('prompt').addEventListener('input', controls);
 function connection(state, title, help) {
@@ -180,6 +189,7 @@ function line(role, content) {
   history.scrollTop = history.scrollHeight;
 }
 async function loadModels() {
+  requested4B = false;
   $('retry').hidden = true;
   busy = true; controls();
   connection('loading', '正在连接服务', '正在获取所选设备的部署模型。');
@@ -325,6 +335,9 @@ $('compose').onsubmit = async event => {
   finally { activeGeneration = null; busy = false; $('pending').hidden = true; $('history').setAttribute('aria-busy','false'); controls(); await refreshModelState(); }
 };
 async function refreshModelState() {
+  if (isQwen4B($('models').value) && !requested4B) {
+    modelState = {state:'unloaded'}; controls(); return;
+  }
   if (!residentModel() || !online || preview) return;
   const model = $('models').value;
   modelState = {state:'checking'}; controls();
@@ -352,6 +365,7 @@ $('load-model').onclick = async () => {
   }
   const generation = {id:crypto.randomUUID().replaceAll('-', ''), model, kind:'load', controller:new AbortController(), stopping:false, stopped:false};
   activeGeneration = generation; busy = true;
+  if (isQwen4B(model)) requested4B = true;
   modelState = {state:'loading'}; controls(); $('feedback').textContent = '';
   try {
     modelState = await request('/v1/model/load', {model, request_id:generation.id});
@@ -390,7 +404,13 @@ $('stop-generation').onclick = async () => {
   })();
   await generation.stopPromise;
 };
-$('models').onchange = () => {reset(); $('feedback').textContent = ''; sample(); refreshModelState();};
+$('models').onchange = () => {requested4B = false; reset(); $('feedback').textContent = ''; sample(); refreshModelState();};
+$('choose-qwen4b').onclick = () => {
+  $('models').value = $('choose-qwen4b').value;
+  $('models').dispatchEvent(new Event('change'));
+  $('modes').querySelector('[data-mode="chat"]').click();
+  $('load-model').scrollIntoView({block:'nearest'});
+};
 $('clear').onclick = reset;
 function forget() {
   $('standby').hidden = false;
