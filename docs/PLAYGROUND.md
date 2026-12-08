@@ -4,7 +4,7 @@
 
 | 入口 | 用户操作 | 真机路径 |
 |---|---|---|
-| 模型对话 | 选择已登记模型、发送多轮文本 | dog 渲染 Qwen ChatML，BinRunner 启动手机上的 mslite-generate，Lite LLM 回调返回生成内容 |
+| 模型对话 | 选择模型、手动加载、发送多轮文本 | dog 渲染 Qwen ChatML，BinRunner 启动手机上的常驻程序，Lite LLM 回调返回生成内容 |
 | API 调用 | 复制当前模型的 curl 示例，或配置 OpenAI 客户端的 base_url | GET /v1/models 和 POST /v1/chat/completions |
 | 真机 App | 进入设备、点击、拖动、通过屏幕键盘输入、释放设备 | dog 启动指定 Ability，循环获取截图，并将浏览器坐标换算为 UITest 点击或滑动 |
 
@@ -14,17 +14,21 @@
 
 ```sh
 "$NATIVE/llvm/bin/clang++" --target=aarch64-linux-ohos --sysroot="$NATIVE/sysroot" \
-  -std=c++17 -O2 -static-libstdc++ -I "$RUNTIME/include" scripts/playground/generate.cc \
+  -std=c++17 -O2 -static-libstdc++ -I "$RUNTIME/include" scripts/playground/dense_resident.cc \
   -Wl,--whole-archive "$RUNTIME/lib/libmindspore-lite-llm.a" -Wl,--no-whole-archive \
-  -ldl -pthread -o /tmp/mslite-generate
-(cd "$BINRUNNER" && python3 -m binrunner -t "$DEVICE" -p "$BR_PORT" push /tmp/mslite-generate)
+  -ldl -pthread -o /tmp/mslite-dense-resident
+(cd "$BINRUNNER" && python3 -m binrunner -t "$DEVICE" -p "$BR_PORT" push /tmp/mslite-dense-resident bin/mslite-dense-resident)
 scripts/playground/mslite-serve --device "$DEVICE" --port "$BR_PORT" --binrunner "$BINRUNNER" \
   --model-id Qwen3-4B --model-path "$MODEL_PATH" --context 2048
 ```
 
-在本机运行 `ssh -L 18081:127.0.0.1:8081 dog -N`，打开 `http://127.0.0.1:18081/playground.html`。页面自动加载部署模型，默认选中第一项。模型列表展示服务的启动配置，首次聊天会实际加载权重。
+在本机运行 `ssh -L 18081:127.0.0.1:8081 dog -N`，打开 `http://127.0.0.1:18081/playground.html`。页面只读取模型列表。每次选择模型后，点击「加载模型」，待状态变为「模型已加载」再发送消息。加载会取得设备租约；已常驻的模型复用现有句柄。结束后可点击「卸载模型」释放设备。
 
 ```sh
+curl http://127.0.0.1:18081/v1/model/load -H 'Content-Type: application/json' \
+  -d "{\"model\":\"Qwen3-4B\",\"request_id\":\"$(python3 -c 'import uuid; print(uuid.uuid4().hex)')\"}"
+# 查询状态，返回 ready 后再发送对话请求。
+curl http://127.0.0.1:18081/v1/model/status -d '{"model":"Qwen3-4B"}'
 curl http://127.0.0.1:18081/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"Qwen3-4B","messages":[{"role":"user","content":"用一句话解释 KV Cache。"}],"max_tokens":128}'
@@ -34,9 +38,9 @@ curl http://127.0.0.1:18081/v1/chat/completions \
 
 ## 手机类型
 
-页面默认选择 Mate 80 Pro（kirin9030），也可切换为 Mate 70 Pro（kirin9202）。浏览器通过 X-Phone-Type 请求头指定手机，切换后重新读取该机型的模型列表。投屏期间先释放设备即可切换。
+页面默认选择 Mate 80 Pro（kirin9030），也可切换为 Mate 70 Pro（kirin9020）。浏览器通过 X-Phone-Type 请求头指定手机，切换后重新读取该机型的模型列表。投屏期间先释放设备即可切换。
 
-同时接入两台手机时，在 dog 上分别启动两个服务实例，指定各自的设备、模型路径、投屏设备以及监听端口。为第二个实例传入 `--phone-type mate70-pro --listen-port 8082`。在现有同源反向代理中按下表转发 /v1/* 和 /device/*，保留 X-Phone-Type 和 X-Device-Session 请求头。
+同时接入两台手机时，在 dog 上分别启动两个服务实例，指定各自的设备、模型路径、投屏设备以及监听端口。为第二个实例传入 `--phone-type mate70-pro --listen-port 8082 --resident-port 28950`。在现有同源反向代理中按下表转发 /v1/* 和 /device/*，保留 X-Phone-Type 和 X-Device-Session 请求头。
 
 | X-Phone-Type | dog 目标实例 |
 |---|---|
@@ -58,7 +62,7 @@ curl http://127.0.0.1:18081/v1/chat/completions \
 ## 接口范围和真机验收
 
 - 文本接口支持 system、user、assistant 多轮消息，采用 Qwen ChatML 与 Qwen3 非思考模式采样（temperature 0.7、top-p 0.8、top-k 20）。单次输出上限为 1024 token。配置 `--tokenizer` 后按模型 tokenizer 计算输入长度，并根据剩余上下文自动缩减输出预算。未配置 tokenizer 时采用 UTF-8 字节数保守估算。
-- 每次请求独立加载模型并收集完整结果。首版尚未提供 SSE、工具调用和常驻模型。参考接口为 [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)。
+- 手动加载后支持多轮请求复用模型，以及 SSE 流式输出。参考接口为 [llama.cpp server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)。
 - 在目标机上发送两轮中文问答，核对第二轮能使用前文；以 max_tokens=1 验证截断原因；拔掉设备后核对 503，再恢复连接重试。
 - 打开 App 后点击输入框，用屏幕键盘输入并提交，拖动查看输出。用第二个浏览器验证占用提示、手动释放和过期回收，并核对旋转后触点映射。
 - 本地接口测试用替身替代 BinRunner 与 HDC。运行 `python3 -m unittest discover -s tests -p test_playground.py`。物理设备的推理质量、模型加载时延和投屏手感需要在 dog 上验收。
@@ -73,7 +77,7 @@ Qwen3 服务使用与模型匹配的 tokenizer：安装 `tokenizers==0.22.2`，�
 
 ## Qwen3.5 临时常驻服务（2026-11-25）
 
-Playground 的 Qwen3.5 入口提供“加载模型／卸载模型”和“停止生成”。加载后保留手机模型句柄，后续请求重置生成状态并复用模型。停止请求使用随机请求 ID，只取消对应生成；优先调用 `MSLLMAbort`，超过约 3 秒仍未退出则终止 BinRunner 并卸载模型。取消加载同样会释放设备。其他模型目前仍按请求加载。
+Playground 的 Qwen3.5 入口提供“加载模型／卸载模型”和“停止生成”。加载后保留手机模型句柄，后续请求重置生成状态并复用模型。停止请求使用随机请求 ID，只取消对应生成；优先调用 `MSLLMAbort`，超过约 3 秒仍未退出则终止 BinRunner 并卸载模型。取消加载同样会释放设备。0.6B 使用相同的加载、状态和卸载接口。
 
 `qwen35-preview.py` 提供 `/v1/model/load`、`/v1/model/status`、`/v1/model/unload` 和 `/v1/chat/cancel`，经共享 WebSocket 接口供 Cloudflare 与 Vercel 使用。生成时携带 `request_id`（32 位随机十六进制字符串）。停止不会清空聊天记录；网页保留已显示的内容。
 
@@ -98,9 +102,9 @@ dog 接入两台 Mate 80 Pro。按设备分别启动 8081 和 8083 服务，两�
 
 | 接口 | 模型 | HDC 目标 | BinRunner 主机端口 | 手机端部署 |
 |---|---|---|---|---|
-| 8081 | Qwen3-0.6B | `127.0.0.1:3001` | 18946 | `@/bin/mslite-generate`，`@/daily-qwen3-06b-msl-s16s4-kirin9030.msl` |
+| 8081 | Qwen3-0.6B | `127.0.0.1:3001` | 28949 | `@/bin/mslite-dense-resident`，`@/daily-qwen3-06b-msl-s16s4-kirin9030.msl` |
 | 8083 | Qwen3.5-35B-A3B | `127.0.0.1:3000` | 18934 | `hf-q35-kanban-resident-v17p`，整图、基础包及配套权重位于 `@/data/storage/el2/base/haps/entry/files/bin/` |
 
-8081 的启动参数使用 `--device 127.0.0.1:3001 --port 18946 --model-path @/daily-qwen3-06b-msl-s16s4-kirin9030.msl`。8083 的 `qwen35-preview.py` 默认使用上表配置，也可通过 `PLAYGROUND_HDC_TARGET` 和 `PLAYGROUND_BINRUNNER_PORT` 覆盖。公开模型 ID 中的 `3001` 是兼容旧客户端的历史别名。常驻服务持有实际目标设备的租约。
+当前手动加载版本在 3001 上使用 `hdc -t 127.0.0.1:3001 fport tcp:28949 tcp:8888` 连接 BinRunner，模型 RPC 另用 28948 转发到手机 18947。8081 的启动参数使用 `--device 127.0.0.1:3001 --port 28949 --model-path @/daily-qwen3-06b-msl-s16s4-kirin9030.msl`。8083 的 `qwen35-preview.py` 默认使用上表配置，也可通过 `PLAYGROUND_HDC_TARGET` 和 `PLAYGROUND_BINRUNNER_PORT` 覆盖。公开模型 ID 中的 `3001` 是兼容旧客户端的历史别名。常驻服务持有实际目标设备的租约。
 
 换机时先确认 `hdc list targets` 的型号和固件，并核对 `hdc fport ls` 中本地 28947 到手机 18947 的归属。当前 3001 的第三方 NNRT 内存配额为 1.6 GiB，现有 35B 程序加载专家权重缓冲区时会失败。当前 3000 的配额为 3.5 GiB。恢复后在 Pages 依次验证 35B 的加载、流式聊天和卸载，以及常驻期间另一台手机的 0.6B 聊天。
