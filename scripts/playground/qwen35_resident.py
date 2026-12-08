@@ -20,7 +20,14 @@ WHOLE = '@/data/storage/el2/base/haps/entry/files/bin/hf-q35-s2-head-l1-20261106
 PACKAGE = '@/data/storage/el2/base/haps/entry/files/bin/qwen35-s2-base-20261125.msl'
 
 class Resident:
-    def __init__(self):
+    def __init__(self, *, device=DEVICE, binrunner_port=BINRUNNER_PORT, port=PORT,
+                 binrunner=BASE, command=None, lease_dir='/home/zhugd/msl-kanban-ci/leases'):
+        self.device = device
+        self.binrunner_port = binrunner_port
+        self.port = port
+        self.binrunner = binrunner
+        self.command = command or f'{PROGRAM} --whole-graph-package {WHOLE} --fp16-hardware verified --io-threads 4 --expert-read buffered --next1-prefetch 12 {PACKAGE} 1024 -- resident'
+        self.lease_dir = lease_dir
         self.lock = threading.RLock()
         self.process = None
         self.lease = None
@@ -30,30 +37,30 @@ class Resident:
         self.started = None
 
     def rpc(self, header, timeout=2):
-        with socket.create_connection(('127.0.0.1', PORT), timeout=timeout) as sock:
+        with socket.create_connection(('127.0.0.1', self.port), timeout=timeout) as sock:
             sock.sendall((header+'\n').encode())
             with sock.makefile('rb') as stream:
                 return json.loads(stream.readline(65536))
 
     def wake(self):
-        prefix = ['hdc','-t',DEVICE,'shell']
+        prefix = ['hdc','-t',self.device,'shell']
         for command in (['power-shell','wakeup'], ['power-shell','timeout','-o','1800000'], ['aa','start','-b','com.example.binrunner','-a','EntryAbility']):
             subprocess.run(prefix+command,capture_output=True,timeout=10,check=True)
 
     def forward(self):
-        local, remote = f'tcp:{PORT}', f'tcp:{PHONE_PORT}'
-        subprocess.run(['hdc', '-t', DEVICE, 'fport', local, remote],
+        local, remote = f'tcp:{self.port}', f'tcp:{PHONE_PORT}'
+        subprocess.run(['hdc', '-t', self.device, 'fport', local, remote],
                        capture_output=True, timeout=10)
         listing = subprocess.run(['hdc', 'fport', 'ls'], capture_output=True,
                                  text=True, timeout=10, check=True)
-        if not any(line.split()[:3] == [DEVICE, local, remote]
+        if not any(line.split()[:3] == [self.device, local, remote]
                    for line in listing.stdout.splitlines()):
-            raise OSError(f'手机服务端口 {PORT} 未转发到 {DEVICE}。')
+            raise OSError(f'手机服务端口 {self.port} 未转发到 {self.device}。')
 
     def phone_listening(self):
         """None means the device probe failed; it does not mean the model exited."""
         try:
-            result = subprocess.run(['hdc','-t',DEVICE,'shell','netstat','-lnt'], capture_output=True,timeout=5)
+            result = subprocess.run(['hdc','-t',self.device,'shell','netstat','-lnt'], capture_output=True,timeout=5)
         except (OSError, subprocess.SubprocessError):
             return None
         output = result.stdout.decode(errors='replace')
@@ -125,7 +132,7 @@ class Resident:
             state = self.status()
             if state['state'] != 'unloaded':
                 return state
-            lease_path = Path('/home/zhugd/msl-kanban-ci/leases') / (hashlib.sha256(DEVICE.encode()).hexdigest()+'.lock')
+            lease_path = Path(self.lease_dir) / (hashlib.sha256(self.device.encode()).hexdigest()+'.lock')
             lease_path.parent.mkdir(parents=True, exist_ok=True)
             lease = lease_path.open('a')
             try:
@@ -138,8 +145,7 @@ class Resident:
                 self.forward()
                 self.wake()
                 self.log = open(str(Path(__file__).resolve().with_name('resident.log')),'ab',buffering=0)
-                command = f'{PROGRAM} --whole-graph-package {WHOLE} --fp16-hardware verified --io-threads 4 --expert-read buffered --next1-prefetch 12 {PACKAGE} 1024 -- resident'
-                self.process = subprocess.Popen([sys.executable,'-m','binrunner','-t',DEVICE,'-p',BINRUNNER_PORT,'run','--timeout','86400',command], cwd=BASE,stdout=self.log,stderr=self.log)
+                self.process = subprocess.Popen([sys.executable,'-m','binrunner','-t',self.device,'-p',self.binrunner_port,'run','--timeout','86400',self.command], cwd=self.binrunner,stdout=self.log,stderr=self.log)
                 self.loading_id = request_id
                 self.started = time.monotonic()
                 self.error = None
@@ -152,14 +158,14 @@ class Resident:
         with self.lock:
             if self.process is None:
                 return
-            result = subprocess.run(['hdc','-t',DEVICE,'shell','aa','force-stop','com.example.binrunner'],capture_output=True,timeout=12)
+            result = subprocess.run(['hdc','-t',self.device,'shell','aa','force-stop','com.example.binrunner'],capture_output=True,timeout=12)
             if result.returncode or b'successfully' not in result.stdout:
                 raise RuntimeError('手机未确认卸载，请重试。')
             if self.process.poll() is None:
                 self.process.terminate()
             self.process.wait(timeout=5)
-            subprocess.run(['hdc','-t',DEVICE,'shell','aa','start','-b','com.example.binrunner','-a','EntryAbility'],capture_output=True,timeout=12,check=True)
-            subprocess.run(['hdc','-t',DEVICE,'shell','power-shell','timeout','-r'],capture_output=True,timeout=10)
+            subprocess.run(['hdc','-t',self.device,'shell','aa','start','-b','com.example.binrunner','-a','EntryAbility'],capture_output=True,timeout=12,check=True)
+            subprocess.run(['hdc','-t',self.device,'shell','power-shell','timeout','-r'],capture_output=True,timeout=10)
             self._release()
 
     def cancel(self, request_id):
@@ -185,7 +191,7 @@ class Resident:
             self.wake()
             if self.status()['state'] != 'ready':
                 raise RuntimeError('请先加载模型，或等待当前生成结束。')
-            sock = socket.create_connection(('127.0.0.1',PORT), timeout=5)
+            sock = socket.create_connection(('127.0.0.1',self.port), timeout=5)
             try:
                 payload = f'chat {request_id} {limit} {len(messages)}\n'.encode()
                 for message in messages:

@@ -64,7 +64,14 @@ let session = '', messages = [], busy = false, from = null;
 let activeMode = 'chat', online = false, startingScreen = false;
 let activeGeneration = null;
 let modelState = {state:'unloaded'};
-const residentModel = () => $('models').value.startsWith('Qwen3.5');
+let selection = 0;
+let loadRequested = false;
+function selectModel() {
+  selection++;
+  loadRequested = false;
+  modelState = {state:'unloaded'};
+  reset();
+}
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('sample').textContent);
@@ -129,12 +136,12 @@ async function request(path, body, lease) {
 }
 function controls() {
   $('phone').disabled = busy || !!session || startingScreen;
-  $('send').disabled = busy || !online || preview || (residentModel() && modelState.state !== 'ready') || !$('prompt').value.trim();
-  $('model-lifecycle').hidden = !residentModel();
-  $('load-model').disabled = busy || !online || preview || ['loading','checking','generating'].includes(modelState.state);
-  $('load-model').textContent = modelState.state === 'ready' ? '卸载模型' : modelState.state === 'loading' ? '加载中…' : modelState.state === 'unavailable' ? '重试连接' : '加载模型';
-  $('model-state').textContent = ({ready:'模型已加载',loading:'正在加载模型…',unloaded:'模型未加载',checking:'正在检查模型状态…',generating:'模型正在生成',unavailable:'模型连接异常'})[modelState.state] || '模型未加载';
-  $('model-state-help').textContent = modelState.error || (modelState.state === 'ready' ? '已常驻手机 · 默认直接回答 · 后续对话复用模型' + (modelState.load_ms ? ' · 加载耗时 ' + (modelState.load_ms / 1000).toFixed(1) + ' 秒' : '') : modelState.state === 'loading' ? '大模型首次加载较慢，请稍候；可点击停止生成取消加载。' : '先加载模型，再发送消息。');
+  $('send').disabled = busy || !online || preview || (!loadRequested || modelState.state !== 'ready') || !$('prompt').value.trim();
+  $('model-lifecycle').hidden = !online;
+  $('load-model').disabled = busy || !online || preview || ['loading','checking'].includes(modelState.state);
+  $('load-model').textContent = modelState.state === 'ready' ? '卸载模型' : modelState.state === 'loading' ? '加载中…' : ['unavailable','generating'].includes(modelState.state) ? '刷新状态' : '加载模型';
+  $('model-state').textContent = !loadRequested ? '待手动加载' : ({ready:'模型已加载',loading:'正在加载模型…',unloaded:'模型未加载',checking:'正在检查模型状态…',generating:'模型正在生成',unavailable:'模型连接异常'})[modelState.state] || '模型未加载';
+  $('model-state-help').textContent = modelState.error || (modelState.state === 'ready' ? '已常驻手机 · 默认直接回答 · 后续对话复用模型' + (modelState.load_ms ? ' · 加载耗时 ' + (modelState.load_ms / 1000).toFixed(1) + ' 秒' : '') : modelState.state === 'loading' ? '首次加载需要一些时间，请稍候；可点击停止生成取消加载。' : '先加载模型，再发送消息。');
   $('send').textContent = busy ? '处理中…' : '发送 ↑';
   $('send').hidden = !!activeGeneration;
   $('stop-generation').hidden = !activeGeneration;
@@ -197,8 +204,8 @@ async function loadModels() {
       return new Option(name === 'Qwen3.5 · 3001（临时）' ? 'Qwen3.5-35B-A3B（实验性）' : name, m.id);
     }));
     online = true;
-    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
-    reset();
+    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : '请选择模型并点击「加载模型」，就绪后即可发送消息。');
+    selectModel();
   } catch (e) {
     online = false;
     $('models').replaceChildren(new Option('暂无可用模型', ''));
@@ -256,7 +263,7 @@ $('compose').onsubmit = async event => {
   event.preventDefault();
   const draft = $('prompt').value;
   const content = draft.trim();
-  if (!content || busy || !online || preview || (residentModel() && modelState.state !== 'ready')) return;
+  if (!content || busy || !online || preview || (!loadRequested || modelState.state !== 'ready')) return;
   $('prompt').value = '';
   const next = [...messages, {role:'user', content}];
   const model = $('models').value;
@@ -325,32 +332,35 @@ $('compose').onsubmit = async event => {
   finally { activeGeneration = null; busy = false; $('pending').hidden = true; $('history').setAttribute('aria-busy','false'); controls(); await refreshModelState(); }
 };
 async function refreshModelState() {
-  if (!residentModel() || !online || preview) return;
+  if (!loadRequested || !online || preview) return;
+  const current = selection;
   const model = $('models').value;
   modelState = {state:'checking'}; controls();
   try {
     const state = await request('/v1/model/status', {model});
-    if ($('models').value === model) modelState = state;
+    if (current === selection) modelState = state;
   } catch (error) {
-    if ($('models').value === model) modelState = {state:'unloaded',error:error.message};
+    if (current === selection) modelState = {state:'unavailable',error:error.message};
   }
   controls();
 }
 $('load-model').onclick = async () => {
-  if (busy || !residentModel()) return;
-  if (modelState.state === 'unavailable') {
-    await refreshModelState();
+  if (busy || !online || preview) return;
+  if (modelState.state === 'unavailable' || modelState.state === 'generating') {
+    busy = true; controls();
+    try { await refreshModelState(); } finally { busy = false; controls(); }
     if (modelState.state !== 'unloaded') return;
   }
   const model = $('models').value;
   if (modelState.state === 'ready') {
     busy = true; controls();
-    try { modelState = await request('/v1/model/unload', {model}); }
+    try { modelState = await request('/v1/model/unload', {model}); loadRequested = false; }
     catch (error) { $('feedback').textContent = error.message; }
     finally { busy = false; controls(); }
     return;
   }
   const generation = {id:crypto.randomUUID().replaceAll('-', ''), model, kind:'load', controller:new AbortController(), stopping:false, stopped:false};
+  loadRequested = true;
   activeGeneration = generation; busy = true;
   modelState = {state:'loading'}; controls(); $('feedback').textContent = '';
   try {
@@ -390,7 +400,7 @@ $('stop-generation').onclick = async () => {
   })();
   await generation.stopPromise;
 };
-$('models').onchange = () => {reset(); $('feedback').textContent = ''; sample(); refreshModelState();};
+$('models').onchange = () => {selectModel(); $('feedback').textContent = ''; sample();};
 $('clear').onclick = reset;
 function forget() {
   $('standby').hidden = false;

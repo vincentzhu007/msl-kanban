@@ -94,11 +94,19 @@ void KanbanClient(int fd, MSLLMModelHandle model, double load_ms) {
     ~Finish() { std::lock_guard<std::mutex> lock(kanban_mutex); kanban_active.clear(); }
   } finish;
   std::string prompt;
+#ifdef KANBAN_DENSE
+  for (const auto &message : messages) {
+    const char *role = message.role == MSLLM_ROLE_SYSTEM ? "system" :
+                       message.role == MSLLM_ROLE_USER ? "user" : "assistant";
+    prompt += std::string("<|im_start|>") + role + "\n" + message.content + "<|im_end|>\n";
+  }
+#else
   std::vector<char> rendered(65536);
   if (MSLLMApplyChatTemplate(model, messages.data(), static_cast<int>(messages.size()), rendered.data(), rendered.size()) != kMSLLM_SUCCESS) {
     SendLine(fd, "{\"error\":\"Template failed\"}"); return;
   }
   prompt = rendered.data();
+#endif
   // This runtime renders with add_generation_prompt=false. Append the official
   // Qwen3.5 enable_thinking=false suffix without altering prior assistant turns.
   prompt += "<|im_start|>assistant\n<think>\n\n</think>\n\n";
@@ -108,7 +116,9 @@ void KanbanClient(int fd, MSLLMModelHandle model, double load_ms) {
   if (MSLLMSetGenerationConfig(model, config) != kMSLLM_SUCCESS) {
     SendLine(fd, "{\"error\":\"Configuration failed\"}"); return;
   }
+#ifndef KANBAN_DENSE
   MSLLMKanbanPresencePenalty(model, 1.5f);
+#endif
   StreamSink sink;
   sink.t_start = sink.t_last = std::chrono::steady_clock::now();
   std::atomic<bool> worker_done{false};
@@ -148,9 +158,13 @@ void KanbanClient(int fd, MSLLMModelHandle model, double load_ms) {
   }
   std::string reason = kanban_cancel.load() ? "cancelled" :
     (sink.final_reason == kMSLLM_FINISHED_BY_MAX_OUTPUT_LENGTH ? "length" : "stop");
+#ifdef KANBAN_DENSE
+  SendLine(fd, "{\"done\":true,\"finish_reason\":" + JsonString(reason) + "}");
+#else
   SendLine(fd, "{\"done\":true,\"input_tokens\":" + std::to_string(MSLLMKanbanInputTokens()) +
     ",\"prefill_ms\":" + std::to_string(sink.prefill_ms) + ",\"decode_tokens\":" + std::to_string(sink.decode_tokens) +
     ",\"decode_ms\":" + std::to_string(sink.decode_ms) + ",\"finish_reason\":" + JsonString(reason) + "}");
+#endif
 }
 int KanbanServe(MSLLMModelHandle model, double load_ms) {
   int fd = socket(AF_INET, SOCK_STREAM, 0); int reuse = 1;

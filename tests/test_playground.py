@@ -6,10 +6,10 @@ import socket
 import struct
 import sys
 import threading
-import tempfile
+import io
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/playground'))
@@ -18,7 +18,7 @@ gateway = runpy.run_path(str(ROOT / 'scripts/playground/mslite-serve'))
 
 class PlaygroundTests(unittest.TestCase):
     def setUp(self):
-        self.server = SimpleNamespace(authorization=None, slot=threading.Lock(), screen=None,
+        self.server = SimpleNamespace(authorization=None, slot=threading.Lock(), screen=None, resident=MagicMock(),
             settings=SimpleNamespace(phone_type='mate80-pro', model_id='qwen', model_path='@/bin/model.msl', context=2048,
                                      device='phone', port='18940', binrunner='/dog'))
 
@@ -53,36 +53,39 @@ class PlaygroundTests(unittest.TestCase):
 
     def test_chat_roundtrip(self):
         body = {'messages': [{'role': 'user', 'content': '你好'}], 'model': 'qwen'}
-        result = SimpleNamespace(returncode=0, stdout=b'exit=0 timedOut=false\nMSL_REPLY stop e5a5bd\n')
-        with patch('subprocess.run', return_value=result) as run:
-            status, data = self.call('/v1/chat/completions', body)
-            self.assertEqual(status, 200)
-            command = run.call_args.args[0]
-            self.assertIn('你好'.encode().hex(), command[command.index('run')+1])
-            self.assertEqual(data['choices'][0]['message']['content'], '好')
-            self.assertEqual(self.call('/v1/chat/completions', dict(body, stream='yes'))[0], 400)
-            self.server.slot.acquire()
-            self.assertEqual(self.call('/v1/chat/completions', body)[0], 429)
+        resident = self.server.resident
+        resident.status.return_value = {'state': 'unloaded'}
+        self.assertEqual(self.call('/v1/models')[0], 200)
+        self.assertEqual(self.call('/v1/chat/completions', body)[0], 409)
+        resident.load.assert_not_called()
+        resident.connect.assert_not_called()
+        resident.load.return_value = {'state': 'loading'}
+        status, state = self.call('/v1/model/load', {'model':'qwen', 'request_id':'d' * 32})
+        self.assertEqual((status, state['state']), (200, 'loading'))
+        resident.status.return_value = {'state': 'ready'}
+        source = b'{"content_hex":"e5a5bd"}\n{"done":true,"finish_reason":"stop"}\n'
+        resident.connect.return_value.makefile.return_value = io.BytesIO(source)
+        status, data = self.call('/v1/chat/completions', body)
+        self.assertEqual(status, 200)
+        self.assertEqual(data['choices'][0]['message']['content'], '好')
+        self.assertEqual(self.call('/v1/chat/completions', dict(body, stream='yes'))[0], 400)
+        self.server.slot.acquire()
+        self.assertEqual(self.call('/v1/chat/completions', body)[0], 429)
+        self.assertEqual(self.call('/v1/model/unload', {'model':'qwen'})[0], 409)
+        resident.stop.assert_not_called()
+        self.server.slot.release()
+        self.assertEqual(self.call('/v1/model/unload', {'model':'qwen'})[0], 200)
+        resident.stop.assert_called_once()
 
     def test_output_limit_and_context_budget(self):
         prepare = gateway['prepare']
         body = {'model': 'qwen', 'messages': [{'role': 'user', 'content': 'hi'}]}
-        self.assertIn('1024', prepare(self.server.settings, body)[-3])
-        self.assertIn('1024', prepare(self.server.settings, dict(body, max_tokens=1024))[-3])
+        self.assertEqual(prepare(self.server.settings, body)[1], 1024)
+        self.assertEqual(prepare(self.server.settings, dict(body, max_tokens=1024))[1], 1024)
         with self.assertRaises(gateway['Problem']):
             prepare(self.server.settings, dict(body, max_tokens=1025))
         with self.assertRaises(gateway['Problem']):
             prepare(self.server.settings, dict(body, messages=[{'role':'user', 'content':'a' * 2100}]))
-
-    def test_shared_device_lease_rejects_simultaneous_daily_job(self):
-        with tempfile.TemporaryDirectory() as root:
-            with gateway['device_lease'](root, 'phone'):
-                with self.assertRaises(gateway['Problem']) as error:
-                    with gateway['device_lease'](root, 'phone'):
-                        pass
-                self.assertEqual(error.exception.code, 429)
-            with gateway['device_lease'](root, 'phone'):
-                pass
 
     def test_token_budget_counts_tokens_and_adapts_output(self):
         class Tokenizer:
@@ -91,7 +94,7 @@ class PlaygroundTests(unittest.TestCase):
         self.server.settings.tokenizer = Tokenizer()
         body = {'model':'qwen', 'messages':[{'role':'user', 'content':'长文本' * 600}], 'max_tokens':1024}
         command = gateway['prepare'](self.server.settings, body)
-        self.assertIn(' 848 ', command[-3])
+        self.assertEqual(command[1], 848)
         self.server.settings.tokenizer = SimpleNamespace(encode=lambda *a, **k: SimpleNamespace(ids=[1] * 2048))
         with self.assertRaises(gateway['Problem']):
             gateway['prepare'](self.server.settings, body)

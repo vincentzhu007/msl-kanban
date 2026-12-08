@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Temporary Qwen3.5 resident model API shared by both hosted Playgrounds."""
-import codecs
+from resident_api import lifecycle, resident_events
 import json
 import re
 import threading
@@ -16,18 +16,6 @@ RESIDENT = Resident()
 SLOT = threading.Lock()
 
 STATS_MARKER = '\n\n---\n**本次推理性能（mslite-chat）**'
-
-
-def resident_events(source):
-    # Runtime token fragments are bytes, not necessarily complete UTF-8 characters.
-    decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
-    for raw in source:
-        event = json.loads(raw)
-        content = decoder.decode(bytes.fromhex(event.pop('content_hex', '')),
-                                 final=bool(event.get('done')))
-        if content:
-            event['content'] = content
-        yield event
 
 
 def performance_footer(output):
@@ -108,29 +96,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('模型不正确。')
             key = body.get('request_id')
             GENERATIONS.validate(key)
-            if self.path == '/v1/chat/cancel':
-                result = GENERATIONS.cancel(key)
-                if RESIDENT.loading_id == key:
-                    RESIDENT.cancel(key)
-                return self.reply(200, result)
-            if self.path == '/v1/model/status':
-                return self.reply(200, RESIDENT.status())
-            if self.path == '/v1/model/load':
-                if not key:
-                    raise ValueError('Missing request_id')
-                with GENERATIONS.track(key, DEVICE, lambda: RESIDENT.cancel(key)) as operation:
-                    result = operation.submit(lambda: RESIDENT.load(key))
-                return self.reply(200, result)
-            if self.path == '/v1/model/unload':
-                if not SLOT.acquire(blocking=False):
-                    return self.reply(409, {'error':{'message':'请先停止当前生成，再卸载模型。'}})
-                try:
-                    if RESIDENT.status()['state'] in ('generating', 'loading'):
-                        return self.reply(409, {'error':{'message':'模型正在使用，请稍后卸载。'}})
-                    RESIDENT.stop()
-                    return self.reply(200, RESIDENT.status())
-                finally:
-                    SLOT.release()
+            if self.path != '/v1/chat/completions':
+                return self.reply(*lifecycle(self.path, key, RESIDENT, GENERATIONS, SLOT))
             messages = normalize_messages(body.get('messages'))
             limit = body.get('max_tokens',1024)
             if type(limit) is not int or not 1 <= limit <= 1024:
@@ -138,15 +105,8 @@ class Handler(BaseHTTPRequestHandler):
             if not SLOT.acquire(blocking=False):
                 return self.reply(429, {'error':{'message':'设备正在生成，请稍后重试。'}})
             try:
-                old_client = key is None
                 key = key or uuid.uuid4().hex
                 with GENERATIONS.track(key, DEVICE, lambda: RESIDENT.cancel(key)) as generation:
-                    # Keep already-open clients working during the frontend rollout.
-                    if old_client and RESIDENT.status()['state']=='unloaded':
-                        generation.submit(lambda: RESIDENT.load(key))
-                        deadline = time.monotonic()+180
-                        while RESIDENT.status()['state']=='loading' and time.monotonic()<deadline:
-                            time.sleep(.5)
                     sock = generation.submit(lambda: RESIDENT.connect(key,messages,limit))
                     with sock, sock.makefile('rb') as source:
                         self.send_response(200)
