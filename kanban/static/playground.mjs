@@ -73,8 +73,8 @@ $('copy').onclick = async () => {
     $('feedback').textContent = '命令已复制。';
   } catch { $('feedback').textContent = '请选中示例并复制。'; }
 };
-// Temporary shared tunnel for the two hosted Playground sites.
-const sharedEndpoint = 'wss://identifying-choices-will-transit.trycloudflare.com';
+// Both hosted Playgrounds use the Cloudflare Pages WebSocket endpoint.
+const sharedEndpoint = 'wss://msl-kanban.pages.dev/api/playground/playground';
 const hosted = location.hostname === 'msl-kanban.pages.dev' || location.hostname === 'msl-kanban.vercel.app';
 function sharedRequest(path, body, signal) {
   return new Promise((resolve, reject) => {
