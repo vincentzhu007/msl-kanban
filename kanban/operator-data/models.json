@@ -1,0 +1,1699 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "name": "Qwen3-4B",
+      "family": "稠密语言模型",
+      "stageFlow": "sequential",
+      "stages": [
+        {
+          "id": "embed",
+          "name": "输入与嵌入",
+          "steps": [
+            {
+              "id": "embed-embedding",
+              "name": "Token 嵌入",
+              "shape": "[1,S] → [1,S,2560] · Prefill S=64，Decode S=1",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "attention",
+          "name": "自注意力",
+          "repeat": "每层 · 共 36 层",
+          "steps": [
+            {
+              "id": "attention-norm",
+              "name": "输入归一化",
+              "shape": "[1,S,2560] · γ[2560]",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-10e2b260106b05d8",
+                      "model-c976916c00acadd9"
+                    ],
+                    "kirin9050": [
+                      "model-10e2b260106b05d8",
+                      "model-c976916c00acadd9"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-q",
+              "name": "Q 投影",
+              "shape": "2560 → 4096 · 32 头 × 128",
+              "operators": [
+                {
+                  "operator": "MsMatmulS16S4",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-8fede256adb0917c",
+                      "model-3983c3842eeab4d5"
+                    ],
+                    "kirin9050": [
+                      "model-8fede256adb0917c",
+                      "model-3983c3842eeab4d5"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-kv",
+              "name": "K / V 投影",
+              "shape": "2560 → 1024 · 两支各 8 头 × 128",
+              "operators": [
+                {
+                  "operator": "MsMatmulS16S4",
+                  "kind": "primary",
+                  "role": "K、V 共用规格",
+                  "cases": {
+                    "kirin9030": [
+                      "model-c4a4384e1c5969b8",
+                      "model-8fdeaa7d9e8c61ea"
+                    ],
+                    "kirin9050": [
+                      "model-c4a4384e1c5969b8",
+                      "model-8fdeaa7d9e8c61ea"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-qk-norm",
+              "name": "Q / K 按头归一化",
+              "shape": "Q[1,S,32,128] · K[1,S,8,128]",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-702ee4f634073209",
+                      "model-adef00487c39660b",
+                      "model-ae722475ef358ea8",
+                      "model-0e993d47a9fe6eef"
+                    ],
+                    "kirin9050": [
+                      "model-702ee4f634073209",
+                      "model-adef00487c39660b",
+                      "model-ae722475ef358ea8",
+                      "model-0e993d47a9fe6eef"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-rope",
+              "name": "RoPE 与 KV 写入",
+              "shape": "Q 32 头 · KV 8 头 · 缓存长度 2048",
+              "operators": [
+                {
+                  "operator": "MsTransRopeScatterNDUpdate",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-40c651f6dab25f62",
+                      "model-c2bf4f8c3283f15b",
+                      "model-0e156fc1f3d89c5b"
+                    ],
+                    "kirin9050": [
+                      "model-40c651f6dab25f62",
+                      "model-c2bf4f8c3283f15b",
+                      "model-0e156fc1f3d89c5b"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-attention",
+              "name": "因果分组注意力",
+              "shape": "Q[1,32,S,128] · KV[1,8,2048,128]",
+              "operators": [
+                {
+                  "operator": "MsAttention",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-65ada8bc719e2642",
+                      "model-2d3929bb3d7d2e04",
+                      "model-c35500b5f6e7124a"
+                    ],
+                    "kirin9050": [
+                      "model-65ada8bc719e2642",
+                      "model-2d3929bb3d7d2e04",
+                      "model-c35500b5f6e7124a"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attention-o",
+              "name": "O 投影",
+              "shape": "4096 → 2560",
+              "operators": [
+                {
+                  "operator": "MsMatmulS16S4",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-3de7ceda0a2376cb",
+                      "model-4c6d490c580fc1c3"
+                    ],
+                    "kirin9050": [
+                      "model-3de7ceda0a2376cb",
+                      "model-4c6d490c580fc1c3"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ffn",
+          "name": "前馈网络",
+          "repeat": "每层 · 共 36 层",
+          "steps": [
+            {
+              "id": "ffn-residual",
+              "name": "残差与归一化",
+              "shape": "[1,S,2560] · γ[2560]",
+              "operators": [
+                {
+                  "operator": "MsAddRmsNorm",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-aa098cfd44c297a2",
+                      "model-433671b9e2445eb7"
+                    ],
+                    "kirin9050": [
+                      "model-aa098cfd44c297a2",
+                      "model-433671b9e2445eb7"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-gate-up",
+              "name": "Gate / Up 投影",
+              "shape": "2560 → 9728 · 并行两支",
+              "operators": [
+                {
+                  "operator": "MsMatmulS16S4",
+                  "kind": "primary",
+                  "role": "Gate、Up 共用规格",
+                  "cases": {
+                    "kirin9030": [
+                      "model-f716ee8a6d026e8a",
+                      "model-a8becd21ebe52e2c"
+                    ],
+                    "kirin9050": [
+                      "model-f716ee8a6d026e8a",
+                      "model-a8becd21ebe52e2c"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-swiglu",
+              "name": "SwiGLU",
+              "shape": "两份 [1,S,9728] → [1,S,9728]",
+              "operators": [
+                {
+                  "operator": "MsSwiGlu",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-down",
+              "name": "Down 投影",
+              "shape": "9728 → 2560",
+              "operators": [
+                {
+                  "operator": "MsMatmulS16S4",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-7db64b9ff018fbed",
+                      "model-5d78d3c7f870d5f1"
+                    ],
+                    "kirin9050": [
+                      "model-5d78d3c7f870d5f1"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-add",
+              "name": "残差写回",
+              "shape": "[1,S,2560] · 可与下层 Norm 融合",
+              "operators": [
+                {
+                  "operator": "MsAddRmsNorm",
+                  "kind": "primary",
+                  "role": "与下层 Norm 融合",
+                  "cases": {
+                    "kirin9030": [
+                      "model-aa098cfd44c297a2",
+                      "model-433671b9e2445eb7"
+                    ],
+                    "kirin9050": [
+                      "model-aa098cfd44c297a2",
+                      "model-433671b9e2445eb7"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "词表与输出",
+          "steps": [
+            {
+              "id": "out-final-norm",
+              "name": "最终归一化",
+              "shape": "[1,S,2560] → 选取末行",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-10e2b260106b05d8",
+                      "model-c976916c00acadd9"
+                    ],
+                    "kirin9050": [
+                      "model-10e2b260106b05d8",
+                      "model-c976916c00acadd9"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "out-head",
+              "name": "词表投影",
+              "shape": "[1,1,2560] × [2560,151936]",
+              "operators": [
+                {
+                  "operator": "MsLMHeadS16S4",
+                  "kind": "primary",
+                  "cases": {
+                    "kirin9030": [
+                      "model-718a3fd29f02fed6"
+                    ],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "out-sample",
+              "name": "下一 Token",
+              "shape": "151936 logits → 1 token",
+              "operators": [
+                {
+                  "operator": "MsSample",
+                  "kind": "candidate",
+                  "role": "端侧采样时",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qwen35-35b-a3b",
+      "name": "Qwen3.5-35B-A3B",
+      "family": "混合专家模型",
+      "stages": [
+        {
+          "id": "vision",
+          "name": "视觉编码与合并",
+          "repeat": "图像或视频输入",
+          "steps": [
+            {
+              "id": "vision-patch",
+              "name": "时空 Patch 与位置编码",
+              "shape": "[3,2,16,16] → 每个 patch 1152 维",
+              "operators": []
+            },
+            {
+              "id": "vision-vit",
+              "name": "视觉 Transformer",
+              "shape": "27 层 · QKV 1152 → 3456 · FFN 1152 → 4304 → 1152",
+              "operators": [
+                {
+                  "operator": "MsLayerNorm",
+                  "kind": "candidate",
+                  "role": "视觉归一化",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "vision-merge",
+              "name": "2 × 2 Patch 合并",
+              "shape": "4608 → 4608 → 2048 · 接入文本占位",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "embed",
+          "name": "文本输入",
+          "steps": [
+            {
+              "id": "embed-embed",
+              "name": "文本嵌入与位置编码",
+              "shape": "[1,S] → [1,S,2048] · S=1/64",
+              "operators": []
+            },
+            {
+              "id": "embed-norm",
+              "name": "层输入归一化",
+              "shape": "[1,S,2048] · ε=10⁻⁶",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gdn",
+          "name": "线性注意力 · Gated DeltaNet",
+          "repeat": "每 4 层的前 3 层 · 共 30 层",
+          "steps": [
+            {
+              "id": "gdn-qkv",
+              "name": "QKV、门与状态参数投影",
+              "shape": "2048 → 8192 / 4096 / 32 / 32",
+              "operators": []
+            },
+            {
+              "id": "gdn-conv",
+              "name": "因果深度卷积与 SiLU",
+              "shape": "[1,S,8192] · 卷积核 4 · S=1/64",
+              "operators": [
+                {
+                  "operator": "MsCausalConv1d",
+                  "kind": "benchmark",
+                  "role": "同规格卷积",
+                  "cases": {
+                    "kirin9030": [
+                      "model-a51e30dfc7bf569b",
+                      "model-ee80d4e3fa46d54d"
+                    ],
+                    "kirin9050": [
+                      "model-a51e30dfc7bf569b",
+                      "model-ee80d4e3fa46d54d"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-recur",
+              "name": "Gated Delta 递推",
+              "shape": "Q/K 16 头 · V 32 头 · D128 · state[1,32,128,128]",
+              "operators": [
+                {
+                  "operator": "MsGatedDeltaRule",
+                  "kind": "benchmark",
+                  "role": "同规格递推",
+                  "cases": {
+                    "kirin9030": [
+                      "model-b1783c4e922a9544",
+                      "model-f3e7fa62310595b3"
+                    ],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-out",
+              "name": "门控归一化与 O 投影",
+              "shape": "[1,S,32,128] → 4096 → 2048",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "gqa",
+          "name": "全注意力 · GQA",
+          "repeat": "每 4 层的第 4 层 · 共 10 层",
+          "steps": [
+            {
+              "id": "gqa-qkv",
+              "name": "Q / K / V 与输出门",
+              "shape": "Q+gate 2048 → 8192 · K/V 2048 → 512",
+              "operators": []
+            },
+            {
+              "id": "gqa-rope",
+              "name": "Q/K 归一化与部分 RoPE",
+              "shape": "Q 16 头 · KV 2 头 · D256 · 旋转 64 维",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsTransRopeScatterNDUpdate",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gqa-attn",
+              "name": "因果注意力与 O 投影",
+              "shape": "Q[1,16,S,256] · KV[1,2,L,256] · O 4096 → 2048",
+              "operators": [
+                {
+                  "operator": "MsAttention",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "moe",
+          "name": "混合专家 · MoE",
+          "repeat": "每层 · 共 40 层",
+          "steps": [
+            {
+              "id": "moe-res",
+              "name": "注意力残差与 MoE 输入",
+              "shape": "[1,S,2048] · 残差与 RMSNorm",
+              "operators": [
+                {
+                  "operator": "MsAddRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "moe-shared",
+              "name": "共享专家",
+              "shape": "2048 → 两份 512 → SwiGLU → 2048",
+              "operators": [
+                {
+                  "operator": "MsSwiGlu",
+                  "kind": "benchmark",
+                  "role": "共享专家激活",
+                  "cases": {
+                    "kirin9030": [
+                      "model-b8dadd264d426a70",
+                      "model-0f2501132993ce73"
+                    ],
+                    "kirin9050": [
+                      "model-b8dadd264d426a70",
+                      "model-0f2501132993ce73"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "moe-router",
+              "name": "路由与 Top-8",
+              "shape": "[S,2048] → [S,256] → 8 个专家",
+              "operators": [
+                {
+                  "operator": "MsTopK",
+                  "kind": "benchmark",
+                  "role": "路由 Top-8",
+                  "cases": {
+                    "kirin9030": [
+                      "model-479365d18c001110",
+                      "model-b774a424938961d5"
+                    ],
+                    "kirin9050": [
+                      "model-479365d18c001110",
+                      "model-b774a424938961d5"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "moe-experts",
+              "name": "路由专家",
+              "shape": "各专家收到 r 行 · 两份 [r,512] → [r,2048]",
+              "operators": []
+            },
+            {
+              "id": "moe-merge",
+              "name": "两路汇合与残差写回",
+              "shape": "共享专家 + 路由加权和 → [1,S,2048]",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "输出",
+          "steps": [
+            {
+              "id": "out-head",
+              "name": "最终归一化与词表投影",
+              "shape": "2048 → 248320 · 按需保留 logits 行",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "out-sample",
+              "name": "下一 Token",
+              "shape": "248320 logits → 1 token",
+              "operators": [
+                {
+                  "operator": "MsSample",
+                  "kind": "candidate",
+                  "role": "端侧采样时",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kev-08b",
+      "name": "Kev-0.8B",
+      "family": "选项评分模型",
+      "stages": [
+        {
+          "id": "in",
+          "name": "共享前缀与问题分支",
+          "steps": [
+            {
+              "id": "in-prefix",
+              "name": "State 编码与缓存复用",
+              "shape": "共享 P 个 token · 每问题追加 S 行",
+              "operators": []
+            },
+            {
+              "id": "in-embed",
+              "name": "Token 嵌入",
+              "shape": "[B,S] → [B,S,1024]",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "gdn",
+          "name": "线性注意力 · Gated DeltaNet",
+          "repeat": "每 4 层的前 3 层 · 共 18 层",
+          "steps": [
+            {
+              "id": "gdn-qkv",
+              "name": "输入归一化、QKV 与门投影",
+              "shape": "1024 → 6144 / 2048 / 16 / 16",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-conv",
+              "name": "因果深度卷积与 SiLU",
+              "shape": "[1,64,6144] · 卷积核 4",
+              "operators": [
+                {
+                  "operator": "MsCausalConv1d",
+                  "kind": "benchmark",
+                  "role": "同规格卷积",
+                  "cases": {
+                    "kirin9030": [
+                      "model-551c06ab130b671d"
+                    ],
+                    "kirin9050": [
+                      "model-551c06ab130b671d"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-gdn",
+              "name": "门控递推与状态更新",
+              "shape": "16 个 Q/K/V 头 · D128 · state[1,16,128,128]",
+              "operators": [
+                {
+                  "operator": "MsGatedDeltaRule",
+                  "kind": "benchmark",
+                  "role": "同规格递推",
+                  "cases": {
+                    "kirin9030": [
+                      "model-43a534796a84ab84"
+                    ],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-out",
+              "name": "门控归一化与 O 投影",
+              "shape": "[1,64,16,128] → 2048 → 1024",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "gqa",
+          "name": "全注意力 · GQA",
+          "repeat": "每 4 层的第 4 层 · 共 6 层",
+          "steps": [
+            {
+              "id": "gqa-rope",
+              "name": "QKV、归一化与部分 RoPE",
+              "shape": "Q 8 头 · KV 2 头 · D256 · 旋转 64 维",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsTransRopeScatterNDUpdate",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gqa-attn",
+              "name": "因果注意力与 O 投影",
+              "shape": "[1,8,64,256] 与 KV[1,2,L,256] · O 2048 → 1024",
+              "operators": [
+                {
+                  "operator": "MsAttention",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ffn",
+          "name": "稠密前馈",
+          "repeat": "每层 · 共 24 层",
+          "steps": [
+            {
+              "id": "ffn-norm",
+              "name": "残差与归一化",
+              "shape": "[1,64,1024]",
+              "operators": [
+                {
+                  "operator": "MsAddRmsNorm",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-ffn",
+              "name": "Gate / Up、SwiGLU 与 Down",
+              "shape": "1024 → 3584 → 1024",
+              "operators": [
+                {
+                  "operator": "MsSwiGlu",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "Pointer 评分",
+          "steps": [
+            {
+              "id": "out-pointer",
+              "name": "提取问题与选项位置",
+              "shape": "两支投影 1024 → 256",
+              "operators": []
+            },
+            {
+              "id": "out-score",
+              "name": "点积与选项归一化",
+              "shape": "每题 Oᵢ 个选项 → Oᵢ 个概率",
+              "operators": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4-35B-A3B",
+      "family": "混合专家模型",
+      "stages": [
+        {
+          "id": "vision",
+          "name": "视觉编码与合并",
+          "repeat": "图像或视频输入",
+          "steps": [
+            {
+              "id": "vision-patch",
+              "name": "时空 Patch 与位置编码",
+              "shape": "[3,2,16,16] → 每个 patch 1152 维",
+              "operators": []
+            },
+            {
+              "id": "vision-vit",
+              "name": "视觉 Transformer",
+              "shape": "27 层 · QKV 1152 → 3456 · FFN 1152 → 4304 → 1152",
+              "operators": [
+                {
+                  "operator": "MsLayerNorm",
+                  "kind": "candidate",
+                  "role": "视觉归一化",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "vision-merge",
+              "name": "2 × 2 Patch 合并",
+              "shape": "4608 → 4608 → 2048 · 接入文本占位",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "embed",
+          "name": "文本与多路残差",
+          "steps": [
+            {
+              "id": "embed-embed",
+              "name": "Embedding 与多轴 RoPE",
+              "shape": "[1,S] → [1,S,2048] · S=1/64",
+              "operators": []
+            },
+            {
+              "id": "embed-hc",
+              "name": "四路 HC 残差流",
+              "shape": "4 × 2048 → attention 输入 2048",
+              "operators": []
+            },
+            {
+              "id": "embed-ple",
+              "name": "Engram 词表增强",
+              "shape": "仅第 2 层 · 2/3-gram · 4 路注入",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "gdn",
+          "name": "线性注意力 · Gated DeltaNet",
+          "repeat": "每 4 层的前 3 层 · 共 30 层",
+          "steps": [
+            {
+              "id": "gdn-qkv",
+              "name": "QKV、门与状态参数投影",
+              "shape": "2048 → 8192 / 4096 / 32 / 32",
+              "operators": []
+            },
+            {
+              "id": "gdn-conv",
+              "name": "因果深度卷积与 SiLU",
+              "shape": "[1,S,8192] · 卷积核 4 · S=1/64",
+              "operators": [
+                {
+                  "operator": "MsCausalConv1d",
+                  "kind": "benchmark",
+                  "role": "同规格卷积",
+                  "cases": {
+                    "kirin9030": [
+                      "model-a51e30dfc7bf569b",
+                      "model-ee80d4e3fa46d54d"
+                    ],
+                    "kirin9050": [
+                      "model-a51e30dfc7bf569b",
+                      "model-ee80d4e3fa46d54d"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-recur",
+              "name": "Gated Delta 递推",
+              "shape": "Q/K 16 头 · V 32 头 · D128 · state[1,32,128,128]",
+              "operators": [
+                {
+                  "operator": "MsGatedDeltaRule",
+                  "kind": "benchmark",
+                  "role": "同规格递推",
+                  "cases": {
+                    "kirin9030": [
+                      "model-b1783c4e922a9544",
+                      "model-f3e7fa62310595b3"
+                    ],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "gdn-out",
+              "name": "门控归一化与 O 投影",
+              "shape": "[1,S,32,128] → 4096 → 2048",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "qsa",
+          "name": "索引注意力 · QSA",
+          "repeat": "每 4 层的第 4 层 · 共 10 层",
+          "steps": [
+            {
+              "id": "qsa-qkv",
+              "name": "主分支投影、RoPE 与缓存",
+              "shape": "Q 16 头 · KV 2 头 · D256 · 旋转 64 维",
+              "operators": [
+                {
+                  "operator": "MsTransRopeScatterNDUpdate",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "qsa-index",
+              "name": "索引 QK、分组与筛选",
+              "shape": "索引 Q 4 头 · 每 4 个 key 压缩 · 最多 512 组",
+              "operators": []
+            },
+            {
+              "id": "qsa-attn",
+              "name": "索引注意力与 O 投影",
+              "shape": "每个 Q 查询入选 KV · O 4096 → 2048",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "moe",
+          "name": "混合专家 · MoE",
+          "repeat": "每层 · 共 40 层",
+          "steps": [
+            {
+              "id": "moe-res",
+              "name": "注意力残差与 MoE 输入",
+              "shape": "4 路残差流 × 2048 → [1,S,2048]",
+              "operators": []
+            },
+            {
+              "id": "moe-shared",
+              "name": "共享专家",
+              "shape": "2048 → 两份 512 → SwiGLU → 2048",
+              "operators": [
+                {
+                  "operator": "MsSwiGlu",
+                  "kind": "benchmark",
+                  "role": "共享专家激活",
+                  "cases": {
+                    "kirin9030": [
+                      "model-b8dadd264d426a70",
+                      "model-0f2501132993ce73"
+                    ],
+                    "kirin9050": [
+                      "model-b8dadd264d426a70",
+                      "model-0f2501132993ce73"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "moe-router",
+              "name": "路由与 Top-8",
+              "shape": "[S,2048] → [S,256] → 8 个专家",
+              "operators": [
+                {
+                  "operator": "MsTopK",
+                  "kind": "benchmark",
+                  "role": "路由 Top-8",
+                  "cases": {
+                    "kirin9030": [
+                      "model-479365d18c001110",
+                      "model-b774a424938961d5"
+                    ],
+                    "kirin9050": [
+                      "model-479365d18c001110",
+                      "model-b774a424938961d5"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "moe-experts",
+              "name": "路由专家",
+              "shape": "各专家收到 r 行 · 两份 [r,512] → [r,2048]",
+              "operators": []
+            },
+            {
+              "id": "moe-merge",
+              "name": "两路汇合与残差写回",
+              "shape": "共享专家 + 路由加权和 → 4 路 HC",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "输出",
+          "steps": [
+            {
+              "id": "out-head",
+              "name": "HC 合并与词表投影",
+              "shape": "4 × 2048 → 2048 → 248320",
+              "operators": []
+            },
+            {
+              "id": "out-sample",
+              "name": "下一 Token",
+              "shape": "248320 logits → 1 token",
+              "operators": [
+                {
+                  "operator": "MsSample",
+                  "kind": "candidate",
+                  "role": "端侧采样时",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "booguimage",
+      "name": "BooguImage",
+      "family": "图像生成模型",
+      "stageFlow": "sequential",
+      "stages": [
+        {
+          "id": "cond",
+          "name": "条件编码",
+          "steps": [
+            {
+              "id": "cond-text",
+              "name": "指令与可选参考图编码",
+              "shape": "文本 H4096 · 输出 [1,T,4096]",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "role": "文本编码器",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsAttention",
+                  "kind": "candidate",
+                  "role": "文本编码器",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsSwiGlu",
+                  "kind": "candidate",
+                  "role": "文本编码器",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "cond-time",
+              "name": "时间、文本条件与 latent",
+              "shape": "文本 4096 → 3360 · latent[1,16,128,128]",
+              "operators": [
+                {
+                  "operator": "MsRmsNorm",
+                  "kind": "candidate",
+                  "role": "字幕归一化",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "patch",
+          "name": "图像 Patch 与细化",
+          "steps": [
+            {
+              "id": "patch-patch",
+              "name": "2 × 2 Patch 投影",
+              "shape": "4096 个图像 token · 64 → 3360",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "S8S8 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_patch"
+                    ],
+                    "kirin9050": [
+                      "dit_patch"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "S8S4 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_patch"
+                    ],
+                    "kirin9050": [
+                      "dit_patch"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "patch-refine",
+              "name": "指令、噪声与参考图细化",
+              "shape": "各支 2 层 · 隐藏宽度 3360",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "dit",
+          "name": "DiT 注意力与前馈",
+          "repeat": "每个去噪步 · 8 个双流块 + 32 个单流块",
+          "steps": [
+            {
+              "id": "dit-q",
+              "name": "Q 投影",
+              "shape": "3360 → 3360 · 独立基准 M=1024",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "S8S8 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_q"
+                    ],
+                    "kirin9050": [
+                      "dit_q"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "S8S4 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_q"
+                    ],
+                    "kirin9050": [
+                      "dit_q"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "dit-kv",
+              "name": "K / V 投影与三轴 RoPE",
+              "shape": "3360 → 840 · Q 28 头 / KV 7 头 · D120",
+              "operators": [
+                {
+                  "operator": "MsRotaryPosEmb",
+                  "kind": "candidate",
+                  "role": "三轴位置协议待核对",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "dit-attn",
+              "name": "联合或图像自注意力",
+              "shape": "Q[1,28,S,120] · KV[1,7,S,120]",
+              "operators": [
+                {
+                  "operator": "MsAttention",
+                  "kind": "candidate",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "dit-o",
+              "name": "O 投影",
+              "shape": "3360 → 3360 · 与 Q 复用 M=1024 基准",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "S8S8 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_q"
+                    ],
+                    "kirin9050": [
+                      "dit_q"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "S8S4 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_q"
+                    ],
+                    "kirin9050": [
+                      "dit_q"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "dit-gate-up",
+              "name": "FF Gate / Up",
+              "shape": "3360 → 13568 · 并行两支 · 独立基准 M=1024",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "S8S8 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_ff"
+                    ],
+                    "kirin9050": [
+                      "dit_ff"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "S8S4 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_ff"
+                    ],
+                    "kirin9050": [
+                      "dit_ff"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "dit-down",
+              "name": "FF Down",
+              "shape": "13568 → 3360 · 独立基准 M=1024",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "S8S8 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_ff_down"
+                    ],
+                    "kirin9050": [
+                      "dit_ff_down"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "S8S4 单算子基准",
+                  "cases": {
+                    "kirin9030": [
+                      "dit_ff_down"
+                    ],
+                    "kirin9050": [
+                      "dit_ff_down"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "重建图像",
+          "steps": [
+            {
+              "id": "out-latent",
+              "name": "输出投影、还原 Patch 与调度更新",
+              "shape": "3360 → 64 · latent[1,16,128,128]",
+              "operators": []
+            },
+            {
+              "id": "out-vae",
+              "name": "VAE 解码与 RGB 输出",
+              "shape": "128² → 256² → 512² → 1024² · RGB",
+              "operators": [
+                {
+                  "operator": "MsConv2d",
+                  "kind": "candidate",
+                  "role": "VAE 卷积",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsGroupNorm",
+                  "kind": "candidate",
+                  "role": "分组归一化",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsSiLU",
+                  "kind": "candidate",
+                  "role": "激活",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsUpsampleNearest2d",
+                  "kind": "candidate",
+                  "role": "2 × 最近邻上采样",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vit-512",
+      "name": "ViT-512",
+      "family": "视觉编码器 · 历史 OMC",
+      "stageFlow": "sequential",
+      "stages": [
+        {
+          "id": "patch",
+          "name": "图像输入与 Patch",
+          "steps": [
+            {
+              "id": "patch-pre",
+              "name": "图像预处理与量化",
+              "shape": "RGB [1,3,512,512] → INT8 同形",
+              "operators": []
+            },
+            {
+              "id": "patch-conv",
+              "name": "Patch Embedding",
+              "shape": "卷积核 16 × 16 · 768 通道 · 32 × 32 个 patch",
+              "operators": [
+                {
+                  "operator": "MsConv2dS8S8",
+                  "kind": "candidate",
+                  "role": "INT8 卷积接口待映射",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "patch-seq",
+              "name": "展开为 Token 序列",
+              "shape": "[1,768,32,32] → [1,1024,768]",
+              "operators": []
+            }
+          ]
+        },
+        {
+          "id": "attn",
+          "name": "自注意力",
+          "repeat": "每层 · 共 12 层",
+          "steps": [
+            {
+              "id": "attn-ln",
+              "name": "LayerNorm 与静态量化",
+              "shape": "[1,1024,768] · FP16 → INT8",
+              "operators": [
+                {
+                  "operator": "MsStaticQuant",
+                  "kind": "benchmark",
+                  "role": "融合节点中的量化单测",
+                  "cases": {
+                    "kirin9030": [
+                      "model-3ae2338804d420ff"
+                    ],
+                    "kirin9050": [
+                      "model-3ae2338804d420ff"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsLayerNorm",
+                  "kind": "candidate",
+                  "role": "拆分归一化对照",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attn-qkv",
+              "name": "Q / K / V 投影",
+              "shape": "三个 768 → 768 · M=1024",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "INT8 投影",
+                  "cases": {
+                    "kirin9030": [
+                      "vit"
+                    ],
+                    "kirin9050": [
+                      "vit"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "同规格 W4 对照",
+                  "cases": {
+                    "kirin9030": [
+                      "vit"
+                    ],
+                    "kirin9050": [
+                      "vit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attn-attn",
+              "name": "双向注意力",
+              "shape": "12 个头 × 64 · Q/K/V[1,12,1024,64]",
+              "operators": [
+                {
+                  "operator": "MsAttention",
+                  "kind": "benchmark",
+                  "role": "独立融合对照",
+                  "cases": {
+                    "kirin9030": [
+                      "model-ac8b3bd2934a0cbf"
+                    ],
+                    "kirin9050": [
+                      "model-ac8b3bd2934a0cbf"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attn-quant",
+              "name": "合头与静态量化",
+              "shape": "[1,12,1024,64] → [1,1024,768] · FP16 → INT8",
+              "operators": [
+                {
+                  "operator": "MsStaticQuant",
+                  "kind": "benchmark",
+                  "role": "激活量化",
+                  "cases": {
+                    "kirin9030": [
+                      "model-3ae2338804d420ff"
+                    ],
+                    "kirin9050": [
+                      "model-3ae2338804d420ff"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "attn-o",
+              "name": "O 投影与残差",
+              "shape": "768 → 768 · 与 Q/K/V 复用规格",
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "benchmark",
+                  "role": "INT8 投影",
+                  "cases": {
+                    "kirin9030": [
+                      "vit"
+                    ],
+                    "kirin9050": [
+                      "vit"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4",
+                  "kind": "benchmark",
+                  "role": "同规格 W4 对照",
+                  "cases": {
+                    "kirin9030": [
+                      "vit"
+                    ],
+                    "kirin9050": [
+                      "vit"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ffn",
+          "name": "前馈网络",
+          "repeat": "每层 · 共 12 层",
+          "steps": [
+            {
+              "id": "ffn-up",
+              "name": "LayerNormQuant 与 MLP 升维",
+              "shape": "768 → Dff · OMC 摘录未给出 Dff",
+              "operators": [
+                {
+                  "operator": "MsStaticQuant",
+                  "kind": "benchmark",
+                  "role": "升维前的量化单测",
+                  "cases": {
+                    "kirin9030": [
+                      "model-3ae2338804d420ff"
+                    ],
+                    "kirin9050": [
+                      "model-3ae2338804d420ff"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "candidate",
+                  "role": "Dff 待确认",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ffn-down",
+              "name": "中间量化、降维与残差",
+              "shape": "Dff → 768 · Dff 待确认",
+              "operators": [
+                {
+                  "operator": "MsStaticQuant",
+                  "kind": "candidate",
+                  "role": "Dff 待确认",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S8",
+                  "kind": "candidate",
+                  "role": "Dff 待确认",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "name": "输出",
+          "steps": [
+            {
+              "id": "out-out",
+              "name": "最终 LayerNorm 与 Cast",
+              "shape": "[1,1024,768] → 全部 1024 个 token",
+              "operators": [
+                {
+                  "operator": "MsLayerNorm",
+                  "kind": "candidate",
+                  "role": "最终归一化",
+                  "cases": {
+                    "kirin9030": [],
+                    "kirin9050": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

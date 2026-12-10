@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "operator": "MsTransRopeScatterNDUpdate",
+  "platform": "kirin9030",
+  "date": "2026-12-08",
+  "commit": "0e886a75c55972c3eaf08a034a0c31775bb51c43",
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 设备 UT · 热样本",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-08",
+  "id": "model89-20261208-kirin9030-MsTransRopeScatterNDUpdate-2026-12-08-14a57682",
+  "cases": [
+    {
+      "id": "model-0e156fc1f3d89c5b",
+      "group": "Qwen3-4B",
+      "label": "首个 Decode",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 1024,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 1,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_decode_l2048_after_prompt-kirin9030-NZ-1-1-32-8-128-128-2048-1024-1000000.0]",
+      "model_step": "首个 Decode",
+      "ut_params": {
+        "case_name": "qwen3_decode_l2048_after_prompt",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 1,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 1024,
+        "rope_theta": 1000000.0
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "d3514c2a9dc5a5776c0d9a887fb2fd255c63f3b44b493adef007e1db60238b19",
+      "measured_start": "2026-12-08T10:34:50.295947+00:00",
+      "accuracy": {
+        "summary": "rope_q 与更新后的 K/V 缓存通过设备 UT 校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:34:08.520167",
+              6.0,
+              483.75
+            ],
+            [
+              "18:34:08.520167",
+              5.0,
+              472.031
+            ],
+            [
+              "18:34:08.520167",
+              6.0,
+              498.125
+            ],
+            [
+              "18:34:08.520167",
+              6.0,
+              489.844
+            ],
+            [
+              "18:34:08.520167",
+              6.0,
+              467.656
+            ],
+            [
+              "18:34:08.520168",
+              6.0,
+              470.625
+            ],
+            [
+              "18:34:08.520168",
+              6.0,
+              465.469
+            ],
+            [
+              "18:34:08.520168",
+              6.0,
+              457.5
+            ],
+            [
+              "18:34:08.520168",
+              6.0,
+              479.062
+            ],
+            [
+              "18:34:08.520169",
+              6.0,
+              453.28200000000004
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9"
+    },
+    {
+      "id": "model-40c651f6dab25f62",
+      "group": "Qwen3-4B",
+      "label": "首个 Prefill 块",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 0,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 64,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_prefill_s64_l2048_first-kirin9030-NZ-1-64-32-8-128-128-2048-0-1000000.0]",
+      "model_step": "首个 Prefill 块",
+      "ut_params": {
+        "case_name": "qwen3_prefill_s64_l2048_first",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 64,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 0,
+        "rope_theta": 1000000.0
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "b4eed0b4e9b18f377aae13683195f7827c816cbe280b760a000db3b0da69e215",
+      "measured_start": "2026-12-08T10:35:48.248854+00:00",
+      "accuracy": {
+        "summary": "rope_q 与更新后的 K/V 缓存通过设备 UT 校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:35:06.427701",
+              103.0,
+              591.25
+            ],
+            [
+              "18:35:06.427701",
+              102.0,
+              596.719
+            ],
+            [
+              "18:35:06.427701",
+              103.0,
+              579.5310000000001
+            ],
+            [
+              "18:35:06.427702",
+              102.0,
+              560.156
+            ],
+            [
+              "18:35:06.427702",
+              102.0,
+              614.5319999999999
+            ],
+            [
+              "18:35:06.427702",
+              103.0,
+              596.719
+            ],
+            [
+              "18:35:06.427702",
+              103.0,
+              583.75
+            ],
+            [
+              "18:35:06.427702",
+              103.0,
+              597.031
+            ],
+            [
+              "18:35:06.427703",
+              105.0,
+              580.0
+            ],
+            [
+              "18:35:06.427703",
+              104.0,
+              579.5310000000001
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9"
+    },
+    {
+      "id": "model-c2bf4f8c3283f15b",
+      "group": "Qwen3-4B",
+      "label": "第16个 Prefill 块",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 960,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 64,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_prefill_s64_l2048_prompt_tail-kirin9030-NZ-1-64-32-8-128-128-2048-960-1000000.0]",
+      "model_step": "第16个 Prefill 块",
+      "ut_params": {
+        "case_name": "qwen3_prefill_s64_l2048_prompt_tail",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 64,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 960,
+        "rope_theta": 1000000.0
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "b4eed0b4e9b18f377aae13683195f7827c816cbe280b760a000db3b0da69e215",
+      "measured_start": "2026-12-08T10:36:47.758021+00:00",
+      "accuracy": {
+        "summary": "rope_q 与更新后的 K/V 缓存通过设备 UT 校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:36:05.909633",
+              101.0,
+              628.125
+            ],
+            [
+              "18:36:05.909633",
+              100.0,
+              561.0939999999999
+            ],
+            [
+              "18:36:05.909633",
+              100.0,
+              580.312
+            ],
+            [
+              "18:36:05.909633",
+              100.0,
+              568.907
+            ],
+            [
+              "18:36:05.909634",
+              101.0,
+              590.313
+            ],
+            [
+              "18:36:05.909634",
+              100.0,
+              600.782
+            ],
+            [
+              "18:36:05.909634",
+              102.0,
+              564.063
+            ],
+            [
+              "18:36:05.909634",
+              101.0,
+              555.156
+            ],
+            [
+              "18:36:05.909635",
+              102.0,
+              559.844
+            ],
+            [
+              "18:36:05.909635",
+              102.0,
+              546.25
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9"
+    }
+  ]
+}

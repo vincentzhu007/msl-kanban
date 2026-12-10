@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "operator": "MsSwiGlu",
+  "platform": "kirin9030",
+  "date": "2026-12-08",
+  "commit": "0e886a75c55972c3eaf08a034a0c31775bb51c43",
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 设备 UT · 热样本",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-08",
+  "id": "model89-20261208-kirin9030-MsSwiGlu-2026-12-08-14a57682",
+  "cases": [
+    {
+      "id": "model-0f2501132993ce73",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[1,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              1,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape0]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          1,
+          512
+        ]
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "3109d6e567094416ca1150903837eba1bf55ed0c173520eb7c2c40af440fab2b",
+      "measured_start": "2026-12-08T10:31:50.256646+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:31:08.536257",
+              2.0,
+              221.406
+            ],
+            [
+              "18:31:08.536257",
+              2.0,
+              190.625
+            ],
+            [
+              "18:31:08.536257",
+              2.0,
+              214.84300000000002
+            ],
+            [
+              "18:31:08.536257",
+              2.0,
+              225.0
+            ],
+            [
+              "18:31:08.536258",
+              2.0,
+              402.031
+            ],
+            [
+              "18:31:08.536258",
+              2.0,
+              217.65599999999998
+            ],
+            [
+              "18:31:08.536258",
+              2.0,
+              203.43800000000002
+            ],
+            [
+              "18:31:08.536258",
+              2.0,
+              216.718
+            ],
+            [
+              "18:31:08.536258",
+              2.0,
+              206.71800000000002
+            ],
+            [
+              "18:31:08.536259",
+              2.0,
+              207.969
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "3207fbee1b3ebd87830fedb379288d4255d586ba79db6d02bb3d91d8a8df9bb4"
+    },
+    {
+      "id": "model-b8dadd264d426a70",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[64,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              64,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape1]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          64,
+          512
+        ]
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "0e8ebf3405229e0ea3b6c3a556487812ddb7ae0d55ce7eaa54001b060734d7d1",
+      "measured_start": "2026-12-08T10:32:33.250692+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:31:51.350582",
+              7.0,
+              290.625
+            ],
+            [
+              "18:31:51.350582",
+              7.0,
+              251.71900000000002
+            ],
+            [
+              "18:31:51.350582",
+              7.0,
+              227.656
+            ],
+            [
+              "18:31:51.350583",
+              7.0,
+              231.406
+            ],
+            [
+              "18:31:51.350583",
+              7.0,
+              228.438
+            ],
+            [
+              "18:31:51.350583",
+              7.0,
+              227.656
+            ],
+            [
+              "18:31:51.350584",
+              7.0,
+              226.718
+            ],
+            [
+              "18:31:51.350584",
+              7.0,
+              239.844
+            ],
+            [
+              "18:31:51.350585",
+              7.0,
+              217.031
+            ],
+            [
+              "18:31:51.350585",
+              7.0,
+              226.563
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "3207fbee1b3ebd87830fedb379288d4255d586ba79db6d02bb3d91d8a8df9bb4"
+    }
+  ]
+}

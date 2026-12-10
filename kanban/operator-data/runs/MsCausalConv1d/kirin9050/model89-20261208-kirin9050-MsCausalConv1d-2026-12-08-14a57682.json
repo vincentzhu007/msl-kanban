@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "operator": "MsCausalConv1d",
+  "platform": "kirin9050",
+  "date": "2026-12-08",
+  "commit": "0e886a75c55972c3eaf08a034a0c31775bb51c43",
+  "device": "Mate 90 Pro Max · CMM-AL10",
+  "system": "CMM-AL10P 7.0.0.107(SP10C00E108R6P3)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 设备 UT · 热样本",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-08",
+  "id": "model89-20261208-kirin9050-MsCausalConv1d-2026-12-08-14a57682",
+  "cases": [
+    {
+      "id": "model-ee80d4e3fa46d54d",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "depthwise kw4 · S=1",
+      "spec": {
+        "attrs": {
+          "hidden": 8192,
+          "seq": 1
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_causal_conv1d_op.py::TestMsCausalConv1d::test_case[kirin9050-1-8192-0.005]",
+      "model_step": "depthwise kw4",
+      "ut_params": {
+        "platform": "kirin9050",
+        "seq": 1,
+        "hidden": 8192,
+        "atol": 0.005
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "a9b8cb75e06854c082e57731ce9d071f59be41ee85dcb3bbc8b35df212df40c1",
+      "measured_start": "2026-12-08T09:51:25.976646+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:50:44.153725",
+              169.0,
+              423.593
+            ],
+            [
+              "17:50:44.153726",
+              34.0,
+              411.563
+            ],
+            [
+              "17:50:44.153726",
+              34.0,
+              280.781
+            ],
+            [
+              "17:50:44.153727",
+              34.0,
+              268.594
+            ],
+            [
+              "17:50:44.153728",
+              34.0,
+              257.656
+            ],
+            [
+              "17:50:44.153729",
+              34.0,
+              291.71799999999996
+            ],
+            [
+              "17:50:44.153729",
+              34.0,
+              436.406
+            ],
+            [
+              "17:50:44.153730",
+              34.0,
+              285.156
+            ],
+            [
+              "17:50:44.153731",
+              34.0,
+              293.75
+            ],
+            [
+              "17:50:44.153731",
+              34.0,
+              280.0
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "03b1b55c0d18963dac89b13658bbef9f1b03203b55006e5a24bd8a7912f996ce"
+    },
+    {
+      "id": "model-a51e30dfc7bf569b",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "depthwise kw4 · S=64",
+      "spec": {
+        "attrs": {
+          "hidden": 8192,
+          "seq": 64
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_causal_conv1d_op.py::TestMsCausalConv1d::test_case[kirin9050-64-8192-0.005]",
+      "model_step": "depthwise kw4",
+      "ut_params": {
+        "platform": "kirin9050",
+        "seq": 64,
+        "hidden": 8192,
+        "atol": 0.005
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "a7fcb8248c56de82616e88cd28ed32692801ed484b071ea9ab575f4af36e1b88",
+      "measured_start": "2026-12-08T09:52:39.474850+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:51:57.811648",
+              1179.0,
+              1437.1879999999999
+            ],
+            [
+              "17:51:57.811652",
+              1178.0,
+              1585.0
+            ],
+            [
+              "17:51:57.811653",
+              1044.0,
+              1461.406
+            ],
+            [
+              "17:51:57.811654",
+              1044.0,
+              1386.719
+            ],
+            [
+              "17:51:57.811655",
+              1044.0,
+              1280.312
+            ],
+            [
+              "17:51:57.811657",
+              1044.0,
+              1274.219
+            ],
+            [
+              "17:51:57.811658",
+              1044.0,
+              2036.25
+            ],
+            [
+              "17:51:57.821775",
+              1044.0,
+              2570.625
+            ],
+            [
+              "17:51:57.821780",
+              1178.0,
+              1557.188
+            ],
+            [
+              "17:51:57.821781",
+              1179.0,
+              1441.0929999999998
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "03b1b55c0d18963dac89b13658bbef9f1b03203b55006e5a24bd8a7912f996ce"
+    },
+    {
+      "id": "model-551c06ab130b671d",
+      "group": "Kev-0.8B",
+      "label": "GDN 前置因果卷积 · S=64",
+      "spec": {
+        "attrs": {
+          "hidden": 6144,
+          "seq": 64
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_causal_conv1d_op.py::TestMsCausalConv1d::test_case[kirin9050-64-6144-0.005]",
+      "model_step": "GDN 前置因果卷积",
+      "ut_params": {
+        "platform": "kirin9050",
+        "seq": 64,
+        "hidden": 6144,
+        "atol": 0.005
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "294bec0fcfd9292b7cceed75b574db2a18e2a0852226b4a0daa0a2e761bd6121",
+      "measured_start": "2026-12-08T09:53:35.387149+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:52:53.839907",
+              918.0,
+              1379.375
+            ],
+            [
+              "17:52:53.839909",
+              784.0,
+              1168.593
+            ],
+            [
+              "17:52:53.839910",
+              784.0,
+              1062.813
+            ],
+            [
+              "17:52:53.839911",
+              784.0,
+              1049.531
+            ],
+            [
+              "17:52:53.850085",
+              784.0,
+              2583.594
+            ],
+            [
+              "17:52:53.850089",
+              784.0,
+              1279.063
+            ],
+            [
+              "17:52:53.850090",
+              784.0,
+              1211.5629999999999
+            ],
+            [
+              "17:52:53.850092",
+              784.0,
+              1044.375
+            ],
+            [
+              "17:52:53.850093",
+              784.0,
+              1053.2820000000002
+            ],
+            [
+              "17:52:53.850094",
+              784.0,
+              1091.563
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "03b1b55c0d18963dac89b13658bbef9f1b03203b55006e5a24bd8a7912f996ce"
+    }
+  ]
+}

@@ -25,6 +25,13 @@ test('clean Vercel build includes every local JavaScript module dependency', () 
       }
     }
     const read = name => readFileSync(join(output, name), 'utf8');
+    assert.equal(read('operator-data/models.json'), readFileSync(join(dir, 'kanban/operator-data/models.json'), 'utf8'));
+    for (const match of read('operators.html').matchAll(/(?:href|src)="(\/operators\/[^"]+)"/g)) {
+      assert.ok(existsSync(join(output, match[1])), `Missing operator page asset ${match[1]}`);
+    }
+    for (const match of read('operators/app.mjs').matchAll(/from ['"](\.\/[^'"]+)['"]/g)) {
+      assert.ok(existsSync(join(output, 'operators', match[1])), `Missing operator module ${match[1]}`);
+    }
     const visible = read('visible-refresh.mjs');
     const sourceVisible = readFileSync(join(dir, 'kanban/static/visible-refresh.mjs'), 'utf8');
     const app = read('app.js');

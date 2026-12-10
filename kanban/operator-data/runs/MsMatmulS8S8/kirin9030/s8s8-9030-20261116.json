@@ -322,7 +322,11 @@
           ]
         },
         "platform": "kirin9030",
-        "sha256": "f8f0dd3ffe940760649fa079696a2ed6d429523fdca5c4f487caf5bae25bce1e"
+        "sha256": "f8f0dd3ffe940760649fa079696a2ed6d429523fdca5c4f487caf5bae25bce1e",
+        "vcd": {
+          "file": "traces/939fabe82f7238072cf926dddeee93743cad27bc5c02c3cbc8b161dcec407046.vcd.gz",
+          "sha256": "939fabe82f7238072cf926dddeee93743cad27bc5c02c3cbc8b161dcec407046"
+        }
       },
       "spec": {
         "dimensions": {
@@ -645,7 +649,11 @@
           ]
         },
         "platform": "kirin9030",
-        "sha256": "a5843736fa7e33e5ce77caea2f74dc300a782364ca7d85ea3a205a970d50cff4"
+        "sha256": "a5843736fa7e33e5ce77caea2f74dc300a782364ca7d85ea3a205a970d50cff4",
+        "vcd": {
+          "file": "traces/be8a5ffafa86c3780a84c71dc56ea6ee99d1a400dc82a13074be5de67e6cf534.vcd.gz",
+          "sha256": "be8a5ffafa86c3780a84c71dc56ea6ee99d1a400dc82a13074be5de67e6cf534"
+        }
       },
       "spec": {
         "dimensions": {
@@ -968,7 +976,11 @@
           ]
         },
         "platform": "kirin9030",
-        "sha256": "10bdb0c89019ea9532a9f00a15ec7bee53763d84c392bb1e8ec353eb1c5a8b53"
+        "sha256": "10bdb0c89019ea9532a9f00a15ec7bee53763d84c392bb1e8ec353eb1c5a8b53",
+        "vcd": {
+          "file": "traces/246d83686432512a2be98c10ee54b2644021a1d2b07f556ac1c1f68fcd00cfb7.vcd.gz",
+          "sha256": "246d83686432512a2be98c10ee54b2644021a1d2b07f556ac1c1f68fcd00cfb7"
+        }
       },
       "spec": {
         "dimensions": {
@@ -1291,7 +1303,11 @@
           ]
         },
         "platform": "kirin9030",
-        "sha256": "11d4e6661ea457a66dd0ff4f254c8a43e2122b26a950d98f31be9f7c804cdc5a"
+        "sha256": "11d4e6661ea457a66dd0ff4f254c8a43e2122b26a950d98f31be9f7c804cdc5a",
+        "vcd": {
+          "file": "traces/a817b5593360578db9ee5547a2fc4cdee732bc26a939813099d7607b97492713.vcd.gz",
+          "sha256": "a817b5593360578db9ee5547a2fc4cdee732bc26a939813099d7607b97492713"
+        }
       },
       "spec": {
         "dimensions": {
@@ -1614,7 +1630,11 @@
           ]
         },
         "platform": "kirin9030",
-        "sha256": "e7f6302855480e1f0d6a3427307ad64c2741eed91f556d46c132c942a82d50ac"
+        "sha256": "e7f6302855480e1f0d6a3427307ad64c2741eed91f556d46c132c942a82d50ac",
+        "vcd": {
+          "file": "traces/3ba5ba7696200b3d9ddc17a579084291744c3393964910e310fdb9c3717b29c7.vcd.gz",
+          "sha256": "3ba5ba7696200b3d9ddc17a579084291744c3393964910e310fdb9c3717b29c7"
+        }
       },
       "spec": {
         "dimensions": {

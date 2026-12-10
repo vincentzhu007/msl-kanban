@@ -78,7 +78,8 @@ export function createTraceViewer($, dataRoot, escape) {
     $('download-trace').download = label.replace(/[\\/:*?"<>|]/g, '-') +
       '-' + mode.value + (file.endsWith('.gz') ? '.json.gz' : '.json');
     openButton.disabled = false;
-    status.textContent = mode.value === 'lifecycle' ? 'pop 和 retire 轨道位于对应流水的 BUSY 下方。' : '';
+    status.textContent = mode.value === 'instructions' && trace.instructions?.note ? trace.instructions.note :
+      mode.value === 'lifecycle' ? 'pop 和 retire 轨道位于对应流水的 BUSY 下方。' : '';
   }
 
   async function open(inNewTab) {
@@ -179,6 +180,12 @@ export function createTraceViewer($, dataRoot, escape) {
         <strong>${(100 * busy / trace.cycles).toFixed(1)}% BUSY</strong></div>`
       ).join('') : '';
       status.textContent = '';
+      const vcd = $('download-vcd');
+      vcd.hidden = !trace?.vcd;
+      if (trace?.vcd) {
+        vcd.href = dataRoot + trace.vcd.file;
+        vcd.download = title.replace(/[\/:*?"<>|]/g, '-') + '.vcd.gz';
+      } else vcd.removeAttribute('href');
       if (!trace) return;
       mode.replaceChildren(...(trace.lifecycle ? [new Option('BUSY + pop / retire', 'lifecycle')] : []),
         new Option('仅 BUSY', 'busy'),

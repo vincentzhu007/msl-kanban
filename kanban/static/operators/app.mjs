@@ -1,6 +1,11 @@
 import {bindAutoRefresh} from '../visible-refresh.mjs';
-import {dimensions, seriesKey, measurement, samplePoints, versionKey, versionLabel} from './trends.mjs';
+import {baselineItem, dimensions, seriesKey, measurement, samplePoints, versionKey, versionLabel,
+  measuredDates, dateChoices, itemsByDate, pointX, horizontalLabels} from './trends.mjs';
+import {scaleTicks} from './chart-axis.mjs';
+import {renderModelView, selectModelStep} from './model-view.mjs';
 import {createTraceViewer} from './perfetto.mjs';
+import {createOperatorPicker} from './operator-picker.mjs';
+import {countLabel, filterOperators, platformCounts} from './directory.mjs';
 
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '—').replace(/[&<>"']/g,
@@ -8,25 +13,52 @@ const escape = value => String(value ?? '—').replace(/[&<>"']/g,
 const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: 3}) : '—';
 const latency = value => Number.isFinite(value) ? number(value) + ' µs' : '—';
 const source = '/operator-data/';
-const url = new URL(location.href);
+const query = new URLSearchParams(location.search);
+const initial = Object.fromEntries(query);
+initial.record = query.get('run');
+const viewSelections = {};
+const jsonCache = new Map();
+let view = initial.view === 'model' ? 'model' : 'operator';
+let activeModel;
+let modelStep;
+let modelCase;
+let modelSeries = new Map();
+let summaries = new Map();
 const viewer = createTraceViewer($, source, escape);
+const picker = createOperatorPicker($);
 const chart = $('operator-chart');
 const tooltip = $('operator-point-tooltip');
+const chartText = document.createElement('canvas').getContext('2d');
+let drawnWidth = 0;
 let catalog;
-let records = [];
-let currentSeries = '';
+let operatorItems = [];
 let request = 0;
 let axis = 'day';
+let preferredMetric = $('metric').value;
 let selectedItem;
 let selectedPoint;
 let points = [];
 let stateItems = [];
 let caseItems = [];
 
-async function json(path) {
-  const response = await fetch(source + path, {cache: 'no-cache'});
-  if (!response.ok) throw new Error('HTTP ' + response.status + ' · ' + path);
-  return response.json();
+function json(path) {
+  if (!jsonCache.has(path)) {
+    const pending = fetch(source + path, {cache: 'no-cache'}).then(response => {
+      if (!response.ok) throw new Error('HTTP ' + response.status + ' · ' + path);
+      return response.json();
+    }).catch(error => {
+      if (jsonCache.get(path) === pending) jsonCache.delete(path);
+      throw error;
+    });
+    jsonCache.set(path, pending);
+  }
+  return jsonCache.get(path);
+}
+
+async function loadSeries(files = []) {
+  const runs = await Promise.all(files.map(json));
+  return runs.flatMap((record, order) => record.cases.map(item => ({record, case: item, order})))
+    .sort((a, b) => a.record.date.localeCompare(b.record.date) || a.order - b.order);
 }
 
 function options(select, entries, wanted) {
@@ -35,70 +67,199 @@ function options(select, entries, wanted) {
   select.disabled = !entries.length;
 }
 
+function selection() {
+  const shared = {platform: $('platform').value, date: $('date').value, record: $('record').value};
+  if (view === 'model') return {...shared, view, model: $('model').value, step: modelStep,
+    operator: modelCase?.operator, case: modelCase?.caseId};
+  return {...shared, operator: $('operator').value, group: $('group').value, case: $('case').value};
+}
+
 function updateQuery() {
   const current = new URL(location.href);
-  for (const id of ['operator', 'platform', 'group', 'case', 'date', 'record']) {
-    const key = id === 'record' ? 'run' : id;
-    if ($(id).value) current.searchParams.set(key, $(id).value);
+  const wanted = selection();
+  for (const key of ['view', 'model', 'step', 'operator', 'platform', 'group', 'case', 'date', 'run']) {
+    const value = wanted[key === 'run' ? 'record' : key];
+    if (value) current.searchParams.set(key, value);
     else current.searchParams.delete(key);
   }
   history.replaceState(null, '', current);
 }
 
-async function refresh(keep = true) {
+function clearDetails() {
+  for (const id of ['trend', 'detail', 'trace']) $(id).hidden = true;
+  stateItems = [];
+  caseItems = [];
+  selectedItem = selectedPoint = undefined;
+  options($('date'), []);
+  options($('record'), []);
+  viewer.show(null);
+}
+
+async function loadView(wanted, refreshing = false) {
   const token = ++request;
-  const filter = ['operator', 'platform', 'group', 'case', 'date', 'record'];
-  const wanted = keep ? Object.fromEntries(filter.map(id => [id, $(id).value ||
-    url.searchParams.get(id === 'record' ? 'run' : id)])) : {};
-  const previousSeries = currentSeries;
+  const byModel = view === 'model';
+  for (const button of $('browse-modes').children) button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  $('operator-filters').hidden = byModel;
+  $('model-filters').hidden = !byModel;
+  if (!refreshing) {
+    $('model-view').hidden = true;
+    clearDetails();
+  }
   $('refresh').disabled = true;
+  $('error').textContent = '';
+  $('status').textContent = '正在加载…';
   try {
-    const next = await json('catalog.json');
-    if (token !== request) return;
-    const operator = Object.keys(next.operators).includes(wanted.operator) ? wanted.operator : Object.keys(next.operators)[0];
-    const available = next.operators[operator] ?? {};
-    const platform = Object.hasOwn(next.platforms, wanted.platform) ? wanted.platform :
-      Object.keys(available)[0] ?? Object.keys(next.platforms)[0];
-    const files = available[platform] ?? [];
-    const nextRecords = await Promise.all(files.map(json));
+    const [next, index] = await Promise.all([json('catalog.json'), byModel ? json('models.json') : null]);
     if (token !== request) return;
     catalog = next;
-    records = nextRecords;
-    currentSeries = operator + '/' + platform;
-    options($('operator'), Object.keys(next.operators).map(name => [name, name]), operator);
+    const names = Object.keys(next.operators);
+    const operator = names.includes(wanted.operator) ? wanted.operator : names[0];
+    const available = next.operators[operator] ?? {};
+    const platforms = Object.keys(next.platforms);
+    const platform = platforms.includes(wanted.platform) ? wanted.platform :
+      (byModel ? platforms[0] : Object.keys(available)[0] ?? platforms[0]);
     options($('platform'), Object.entries(next.platforms), platform);
-    const same = currentSeries === previousSeries || !previousSeries;
-    renderFilters(same ? wanted : {});
-    $('error').textContent = '';
+    const daily = next.latest_daily;
+    const banner = $('daily-source');
+    banner.hidden = !daily;
+    let unavailable;
+    if (daily) {
+      const link = document.createElement('a');
+      link.href = daily.archive_url;
+      link.textContent = daily.commit.slice(0, 12);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      unavailable = daily.platform_status?.[platform];
+      banner.replaceChildren('基准 Daily · ' + daily.release_date + ' · ', link);
+      if (unavailable) {
+        banner.append(' · ' + unavailable);
+        if (Object.values(next.operators).some(platforms => platforms[platform]?.length)) banner.append(' · 可查看历史实测');
+      }
+    }
+    if (!byModel) {
+      const counts = await platformCounts(next, platform, json);
+      if (token !== request) return;
+      options($('operator'), filterOperators(next.operators).map(name => [name, name]), operator);
+      picker.update(next.operators, counts, next.platforms[platform]);
+      const files = available[platform] ?? [];
+      const data = await loadSeries(files);
+      if (token !== request) return;
+      operatorItems = data;
+      renderFilters(refreshing ? selection() : wanted);
+      $('status').textContent = counts[operator]?.specs
+        ? next.platforms[platform] + ' · ' + countLabel(counts[operator]) : (unavailable ?? '当前平台暂无该算子的实测');
+      return;
+    }
+    options($('model'), index.models.map(model => [model.id, model.name]), wanted.model);
+    const model = index.models.find(item => item.id === $('model').value);
+    if (!model) {
+      modelStep = modelCase = undefined;
+      $('model-view').hidden = true;
+      clearDetails();
+      $('status').textContent = '暂无模型结构';
+      updateQuery();
+      return;
+    }
+    const bindings = model.stages.flatMap(stage => stage.steps.flatMap(step => step.operators));
+    const operators = [...new Set(bindings.filter(op => op.cases?.[platform]?.length).map(op => op.operator))];
+    const series = await Promise.all(operators.map(async op =>
+      [op, await loadSeries(next.operators[op]?.[platform])]));
+    if (token !== request) return;
+    activeModel = model;
+    modelSeries = new Map(series);
+    summaries = new Map(series.map(([op, items]) => {
+      const byCase = new Map();
+      for (const item of items) {
+        if (!byCase.has(item.case.id)) byCase.set(item.case.id, []);
+        byCase.get(item.case.id).push(item);
+      }
+      return [op, new Map([...byCase].map(([id, series]) => {
+        const item = baselineItem(series);
+        return [id, {label: item.case.label, us: measurement(item, 1), dimensions: dimensions(item.case.spec)}];
+      }))];
+    }));
+    $('model-view').hidden = false;
+    const focus = refreshing ? selection() : wanted;
+    chooseStep(focus.step, {operator: focus.operator, caseId: focus.case}, focus);
+    const counts = new Map();
+    for (const op of bindings) {
+      for (const id of op.cases?.[platform] ?? []) {
+        if (!lookup(op.operator, id)) continue;
+        if (!counts.has(op.operator)) counts.set(op.operator, new Set());
+        counts.get(op.operator).add(id);
+      }
+    }
+    const count = [...counts.values()].reduce((total, cases) => total + cases.size, 0);
+    $('status').textContent = next.platforms[platform] + ' · ' + counts.size + ' 个有实测的算子 · ' + count + ' 个实测规格';
   } catch (error) {
-    if (token === request) $('error').textContent = '加载失败。' + error.message;
+    if (token === request) {
+      $('status').textContent = '';
+      $('error').textContent = '加载失败。' + error.message;
+    }
   } finally {
     if (token === request) $('refresh').disabled = false;
   }
 }
 
+function refresh() {
+  jsonCache.clear();
+  return loadView(selection(), true);
+}
+
+function lookup(operator, caseId) {
+  return summaries.get(operator)?.get(caseId);
+}
+
+function chooseStep(stepId, requested, wanted = {}) {
+  const platform = $('platform').value;
+  const next = selectModelStep(activeModel, platform, lookup, stepId, requested);
+  modelStep = next.stepId;
+  modelCase = next.selection;
+  renderModelView($('model-view'), {
+    missingPackage: catalog.latest_daily?.platform_status?.[platform],
+    model: activeModel, platform, stepId: modelStep, selection: modelCase, lookup,
+    onStep: id => chooseStep(id),
+    onCase: item => {
+      chooseStep(modelStep, item);
+      if (!$('trend').hidden) {
+        $('trend-heading').focus({preventScroll: true});
+        $('trend').scrollIntoView({block: 'start'});
+      }
+    }
+  });
+  const items = modelCase ? modelSeries.get(modelCase.operator) ?? [] : [];
+  setCase(items.filter(item => item.case.id === modelCase?.caseId), wanted);
+}
+
 function renderFilters(wanted = {}) {
-  const items = records.flatMap((record, order) =>
-    record.cases.filter(item => item.group !== 'UT').map(item => ({record, case: item, order})));
-  const groups = [...new Set(items.map(item => item.case.group))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
-  const linked = items.find(item => item.record.id === wanted.record && item.case.id === wanted.case);
+  const groups = [...new Set(operatorItems.map(item => item.case.group))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  const linked = operatorItems.find(item => item.case.id === wanted.case);
   options($('group'), groups.map(group => [group, group]), wanted.group || linked?.case.group);
-  const cases = items.filter(item => item.case.group === $('group').value);
+  const cases = operatorItems.filter(item => item.case.group === $('group').value);
   options($('case'), [...new Map(cases.map(({case: item}) => [item.id, item.label])).entries()], wanted.case);
-  caseItems = cases.filter(item => item.case.id === $('case').value).sort((a, b) =>
-    a.record.date.localeCompare(b.record.date) || a.order - b.order);
-  const dates = [...new Set(caseItems.map(item => item.record.date))].reverse();
-  options($('date'), [['', '全部日期'], ...dates.map(date => [date, date])], wanted.date);
-  const platform = catalog.platforms[$('platform').value];
-  $('status').textContent = records.length ? platform + ' · ' + records.length + ' 批实测' :
-    ($('operator').value ? platform + ' 暂无实测记录' : '暂无算子实测记录');
+  setCase(cases.filter(item => item.case.id === $('case').value), wanted);
+}
+
+function setCase(items, wanted) {
+  caseItems = items;
+  options($('date'), dateChoices(measuredDates(items)), wanted.date);
   selectDate(wanted.record);
 }
 
 function selectDate(recordId) {
-  stateItems = caseItems.filter(item => !$('date').value || item.record.date === $('date').value);
+  stateItems = itemsByDate(caseItems, $('date').value);
+  const metric = $('metric');
+  const choices = [...metric.options];
+  for (const option of choices) {
+    const column = Number(option.value);
+    option.disabled = !stateItems.some(({case: item}) =>
+      item.runs.some(run => run.hot.some(sample => Number.isFinite(sample[column]))));
+  }
+  const available = choices.filter(option => !option.disabled);
+  metric.disabled = !available.length;
+  metric.value = available.find(option => option.value === preferredMetric)?.value ?? available[0]?.value ?? '';
   for (const id of ['trend', 'detail', 'trace']) $(id).hidden = !stateItems.length;
-  selectedItem = stateItems.find(item => item.record.id === recordId) ?? stateItems.at(-1);
+  selectedItem = stateItems.find(item => item.record.id === recordId) ?? baselineItem(stateItems);
   selectedPoint = undefined;
   if (selectedItem) render();
   else {
@@ -109,15 +270,17 @@ function selectDate(recordId) {
 }
 
 function render() {
-  const metric = Number($('metric').value);
-  points = samplePoints(stateItems, axis, metric);
+  const operatorName = view === 'model' ? modelCase.operator : $('operator').value;
+  $('trend-context').textContent = operatorName + ' · ' + selectedItem.case.label + ' · ' + catalog.platforms[$('platform').value];
+  const metric = $('metric').value;
+  points = metric ? samplePoints(stateItems, axis, Number(metric)) : [];
   $('trend-note').textContent = {
-    day: '每天采用该规格最后导入的有效实测。点击数据点查看轮次和流水。',
-    version: '每个源码版本采用最新日期的实测，同日采用最后导入的记录。',
+    day: 'Daily 按发布日、源码实测按归档日排列。同一天显示最后导入的有效实测。',
+    version: '每个版本显示最近一次归档的实测。',
     run: '按采样时间显示每次热运行。'
   }[axis];
   options($('record'), [...stateItems].reverse().map(({record}) => [
-    record.id, record.date + ' · ' + versionLabel(record) + ' · ' + record.id
+    record.id, record.date + ' · ' + (record.daily ? 'Daily' : '源码实测') + ' · ' + versionLabel(record) + ' · ' + record.id
   ]), selectedItem.record.id);
   drawChart();
   renderDetail();
@@ -130,54 +293,57 @@ function drawChart() {
     chart.textContent = '当前规格未采集该指标。';
     return;
   }
-  const width = 1080, height = 300, left = 77, right = 1027, top = 24, bottom = 227;
-  const low = Math.min(...points.map(point => point.value));
-  const high = Math.max(...points.map(point => point.value));
-  const padding = Math.max((high - low) * 0.13, high * 0.045);
-  const min = Math.max(0, low - padding), max = high + padding;
-  const firstDay = Date.parse(points[0].item.record.date);
-  const span = Date.parse(points.at(-1).item.record.date) - firstDay;
-  const x = (point, index) => points.length === 1 ? (left + right) / 2 :
-    left + (right - left) * (axis === 'day' && span ?
-      (Date.parse(point.item.record.date) - firstDay) / span : index / (points.length - 1));
-  const y = value => bottom - (bottom - top) * (value - min) / (max - min);
-  const labelStep = Math.max(1, Math.ceil(points.length / 8));
-  const grid = Array.from({length: 5}, (_, index) => {
-    const value = min + (max - min) * index / 4;
+  const width = chart.clientWidth;
+  if (!width) return;
+  drawnWidth = width;
+  const height = width < 550 ? 255 : 290;
+  chartText.font = '12px ' + getComputedStyle(chart).fontFamily;
+  const textWidth = text => chartText.measureText(text).width;
+  const scale = scaleTicks(points.map(point => point.value), $('y-scale').value);
+  const scaleLabel = scale.kind === 'log' ? '对数刻度' : '线性刻度';
+  const left = Math.max(32, ...scale.ticks.map(tick => Math.ceil(textWidth(tick.label)) + 12));
+  const right = width - 12, top = 27, bottom = height - (axis === 'day' ? 32 : 49);
+  const y = value => bottom - (bottom - top) * scale.position(value);
+  const grid = scale.ticks.map(({value, label}) => {
     const row = y(value);
     return `<line x1="${left}" x2="${right}" y1="${row}" y2="${row}" stroke="#e1eaee"/>
-      <text x="${left - 10}" y="${row + 4}" text-anchor="end">${number(value)}</text>`;
+      <text class="y-tick" x="${left - 8}" y="${row + 4}" text-anchor="end">${escape(label)}</text>`;
   }).join('');
+  const labels = points.map((point, index) => {
+    const record = point.item.record;
+    if (axis === 'day') return [record.date];
+    const version = versionLabel(record);
+    return [axis === 'run' ? '#' + (index + 1) + ' · ' + version : version, record.date];
+  });
+  const labelWidths = labels.map(lines => Math.ceil(Math.max(...lines.map(textWidth))));
+  const visible = horizontalLabels(labelWidths, left, right, width);
+  const axisLabels = Array.from(visible, ([index, x]) => labels[index].map((line, row) =>
+    `<text class="x-tick" x="${x}" y="${bottom + 20 + row * 16}" text-anchor="middle">${escape(line)}</text>`
+  ).join('')).join('');
   const marks = points.map((point, index) => {
     const record = point.item.record;
     const active = selectedPoint ? selectedPoint === point : point.item === selectedItem;
-    const cx = x(point, index), cy = y(point.value);
+    const cx = pointX(index, points.length, left, right), cy = y(point.value);
     const title = [record.date, versionLabel(record), point.run && ('第 ' + point.run.round + ' 轮 · 热样本 ' + (point.index + 1)),
       latency(point.value), record.device].filter(Boolean).join(' · ');
-    const labelX = Math.max(left, Math.min(right, cx));
-    const label = index % labelStep === 0 || index === points.length - 1;
-    const lines = axis === 'day' ? [record.date] : [
-      axis === 'run' ? '#' + (index + 1) + ' · ' + versionLabel(record) : versionLabel(record), record.date
-    ];
     return `<g role="button" tabindex="0" class="operator-point" data-index="${index}" aria-label="${escape(title)}">
       <circle cx="${cx}" cy="${cy}" r="13" fill="transparent"/>
       <circle cx="${cx}" cy="${cy}" r="${active ? 6 : 3.5}" fill="${active ? '#168b80' : 'currentColor'}"/>
-      </g>${label ? lines.map((line, row) =>
-        `<text x="${labelX}" y="${bottom + 22 + row * 18}" text-anchor="middle">${escape(line)}</text>`).join('') : ''}`;
+      </g>`;
   }).join('');
   const segments = [];
   let previousSeries;
   points.forEach((point, index) => {
     const series = seriesKey(point.item);
     if (series !== previousSeries) segments.push([]);
-    segments.at(-1).push(x(point, index) + ',' + y(point.value));
+    segments.at(-1).push(pointX(index, points.length, left, right) + ',' + y(point.value));
     previousSeries = series;
   });
   const paths = segments.filter(segment => segment.length > 1).map(segment =>
     `<polyline fill="none" stroke="currentColor" stroke-width="2.5" points="${segment.join(' ')}"/>`
   ).join('');
-  chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" aria-label="耗时（微秒）">
-    ${grid}<text x="${left - 10}" y="12" text-anchor="end">µs</text>${paths}${marks}</svg>`;
+  chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" data-scale="${scale.kind}" aria-label="耗时（微秒），${scaleLabel}">
+    ${grid}<text x="${left}" y="14">µs · ${scaleLabel}</text>${paths}${marks}${axisLabels}</svg>`;
 }
 
 function renderDetail() {
@@ -207,7 +373,7 @@ function renderDetail() {
   }
   const fields = [
     ['规格', dimensions(item.spec) || item.label], ['设备 / 系统', record.device + ' · ' + record.system],
-    ['运行模式 / 协议', record.mode + ' · ' + record.protocol], ['算子源码版本', versionKey(record)],
+    ['运行模式 / 协议', record.mode + ' · ' + record.protocol], [record.daily ? 'Daily 版本' : '算子源码版本', versionKey(record)],
     ['实测日期', record.measured_date],
     ['统计口径', record.statistic === 'hot-samples-median' ? '全部热样本取中位数' : '各轮中位数再取中位数'],
     ['输出校验', check], ['DDK / 运行库', [record.environment?.ddk, record.environment?.runtime].filter(Boolean).join(' · ')]
@@ -247,7 +413,7 @@ function showPoint(marker) {
     return;
   }
   const run = point.run;
-  const lines = [record.date, latency(point.value)];
+  const lines = [record.date + ' · ' + versionLabel(record), latency(point.value)];
   if (run) lines.push(`第 ${run.round} 轮 · 第 ${point.index + 1} 个热样本 · ${point.sample[0]}`);
   tooltip.textContent = lines.join('\n');
   tooltip.hidden = false;
@@ -272,11 +438,25 @@ function selectPoint(event) {
   updateQuery();
 }
 
-$('operator').onchange = $('platform').onchange = () => refresh();
+$('browse-modes').onclick = event => {
+  const mode = event.target.closest('button')?.dataset.view;
+  if (!mode || mode === view) return;
+  viewSelections[view] = selection();
+  view = mode;
+  loadView({...viewSelections[view], platform: $('platform').value});
+};
+$('platform').onchange = () => loadView({...selection(), date: '', record: ''});
+$('operator').onchange = () => loadView({operator: $('operator').value, platform: $('platform').value});
+$('model').onchange = () => loadView({model: $('model').value, platform: $('platform').value});
 $('group').onchange = () => renderFilters({group: $('group').value});
 $('case').onchange = () => renderFilters({group: $('group').value, case: $('case').value});
 $('date').onchange = () => selectDate($('record').value);
-$('metric').onchange = () => { selectedPoint = undefined; render(); };
+$('metric').onchange = () => {
+  preferredMetric = $('metric').value;
+  selectedPoint = undefined;
+  render();
+};
+$('y-scale').onchange = drawChart;
 $('axes').onclick = event => {
   if (!event.target.dataset.axis) return;
   axis = event.target.dataset.axis;
@@ -301,7 +481,14 @@ chart.onpointerout = event => {
 chart.addEventListener('focusin', event => showPoint(pointMarker(event.target)));
 chart.addEventListener('focusout', event => showPoint(pointMarker(event.relatedTarget)));
 chart.onscroll = () => showPoint();
-window.addEventListener('resize', () => showPoint());
+new ResizeObserver(() => {
+  if (!$('trend').hidden && chart.clientWidth && chart.clientWidth !== drawnWidth) {
+    const focusedIndex = pointMarker(document.activeElement)?.dataset.index;
+    drawChart();
+    if (focusedIndex !== undefined) chart.querySelector(`[data-index="${focusedIndex}"]`)?.focus({preventScroll: true});
+    showPoint();
+  }
+}).observe(chart);
 chart.onclick = selectPoint;
 chart.onkeydown = event => {
   if (event.key === 'Enter' || event.key === ' ') {
@@ -310,5 +497,5 @@ chart.onkeydown = event => {
   }
 };
 $('refresh').onclick = () => refresh();
-refresh();
+loadView(initial);
 bindAutoRefresh(refresh);

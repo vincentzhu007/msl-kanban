@@ -319,7 +319,11 @@
           "sha256": "179c1cf9db3bb294fc4b20d2bc32d9e2f4d8013f3dd937c1bee7697a01ec7493"
         },
         "platform": "kirin9030",
-        "sha256": "fd1ac9bce23a34f07479c2e021334d7746feb995833c0961789a5f4101dcb393"
+        "sha256": "fd1ac9bce23a34f07479c2e021334d7746feb995833c0961789a5f4101dcb393",
+        "vcd": {
+          "file": "traces/ea83e61727c9c81a0a4e8b15701b1c91c5deccaaf449f1499912d357bebaaa2e.vcd.gz",
+          "sha256": "ea83e61727c9c81a0a4e8b15701b1c91c5deccaaf449f1499912d357bebaaa2e"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -647,7 +651,11 @@
           "sha256": "7c367eeba73efb3afee8a9a11836448ac12e51b3d1083ff94b95baef4c9aa0fe"
         },
         "platform": "kirin9030",
-        "sha256": "d2302e7c96e6a23346eaa945bd38f13c5c818237924c00f6b2e9d0449fbd51bd"
+        "sha256": "d2302e7c96e6a23346eaa945bd38f13c5c818237924c00f6b2e9d0449fbd51bd",
+        "vcd": {
+          "file": "traces/646466c18a7c3d961176c284db690a23832441648a2f3b43b211efeec1438c2c.vcd.gz",
+          "sha256": "646466c18a7c3d961176c284db690a23832441648a2f3b43b211efeec1438c2c"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -976,7 +984,11 @@
           "sha256": "698649a4090ba5b9c49b4e60aeeac7c8d1ee3687c4651d33af7d796807f15a4f"
         },
         "platform": "kirin9030",
-        "sha256": "9aac0659c0eb76dbef26dcfdfba3595daed78cbf92e67161d70ffe42af144b0b"
+        "sha256": "9aac0659c0eb76dbef26dcfdfba3595daed78cbf92e67161d70ffe42af144b0b",
+        "vcd": {
+          "file": "traces/745bde6a311b764c5f1247d7dd4945c985ad9b704180625c2f8c8259736906a0.vcd.gz",
+          "sha256": "745bde6a311b764c5f1247d7dd4945c985ad9b704180625c2f8c8259736906a0"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -1304,7 +1316,11 @@
           "sha256": "43ac87985f828d44eae481a647474e953b0a85c6a451a346b5fce0b0d3d6a844"
         },
         "platform": "kirin9030",
-        "sha256": "707ad0b7cf550d88a7f32a7e82a3bfc84b8f37e095ad76fb79ac85b6e8ffd949"
+        "sha256": "707ad0b7cf550d88a7f32a7e82a3bfc84b8f37e095ad76fb79ac85b6e8ffd949",
+        "vcd": {
+          "file": "traces/0f21756955d0a3c913f6b9fa02fd4b43f4de05fb6bad6702ee80a60686f0e929.vcd.gz",
+          "sha256": "0f21756955d0a3c913f6b9fa02fd4b43f4de05fb6bad6702ee80a60686f0e929"
+        }
       },
       "pipeline": {
         "cycles": 160000,

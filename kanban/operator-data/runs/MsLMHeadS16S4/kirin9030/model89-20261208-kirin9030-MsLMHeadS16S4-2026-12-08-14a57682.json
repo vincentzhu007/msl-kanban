@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "operator": "MsLMHeadS16S4",
+  "platform": "kirin9030",
+  "date": "2026-12-08",
+  "commit": "0e886a75c55972c3eaf08a034a0c31775bb51c43",
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 设备 UT · 热样本",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-08",
+  "id": "model89-20261208-kirin9030-MsLMHeadS16S4-2026-12-08-14a57682",
+  "cases": [
+    {
+      "id": "model-718a3fd29f02fed6",
+      "group": "Qwen3-4B",
+      "label": "选最后一行的词表投影 · M=1, K=2560, N=151936",
+      "spec": {
+        "inputs": [
+          {
+            "name": "w",
+            "shape": [
+              2560,
+              151936
+            ]
+          },
+          {
+            "name": "x",
+            "shape": [
+              1,
+              1,
+              2560
+            ]
+          }
+        ],
+        "attrs": {
+          "group_size": 128,
+          "skip": 0
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_lm_head_s16_s4.py::TestMsLMHeadS16S4::test_s16s4[kirin9030-x_shape10-w_shape10-128-0-2.0]",
+      "model_step": "选最后一行的词表投影",
+      "ut_params": {
+        "platform": "kirin9030",
+        "x_shape": [
+          1,
+          1,
+          2560
+        ],
+        "w_shape": [
+          2560,
+          151936
+        ],
+        "group_size": 128,
+        "skip": 0,
+        "atol": 2.0
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "ada74eed28c1900fb13f1dc89dc15807000c5c508c4d1f7c98504da3c2ed4526",
+      "measured_start": "2026-12-08T10:41:36.760112+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "18:40:55.612280",
+              3300.0,
+              3595.625
+            ],
+            [
+              "18:40:55.612281",
+              3278.0,
+              3592.188
+            ],
+            [
+              "18:40:55.612282",
+              3270.0,
+              3576.25
+            ],
+            [
+              "18:40:55.622350",
+              3266.0,
+              3562.343
+            ],
+            [
+              "18:40:55.622352",
+              3319.0,
+              4160.0
+            ],
+            [
+              "18:40:55.632380",
+              3285.0,
+              4016.5629999999996
+            ],
+            [
+              "18:40:55.632382",
+              3296.0,
+              3603.438
+            ],
+            [
+              "18:40:55.632382",
+              3271.0,
+              3565.469
+            ],
+            [
+              "18:40:55.642442",
+              3281.0,
+              3656.094
+            ],
+            [
+              "18:40:55.642443",
+              3292.0,
+              3586.25
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "bb0f385151248fdb43373145f99bb1600e875446e406ceac052f6a63555d73b7"
+    }
+  ]
+}

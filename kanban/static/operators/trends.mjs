@@ -7,6 +7,11 @@ export function versionLabel(record) {
   return prefix + versionKey(record).slice(0, 7);
 }
 
+// Series are ordered by archive date. Use the newest official baseline where one exists.
+export function baselineItem(items) {
+  return items.findLast(item => item.record.daily) ?? items.at(-1);
+}
+
 function median(values) {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!sorted.length) return null;
@@ -61,4 +66,50 @@ export function dimensions(spec) {
     values.push(name + '=' + (typeof value === 'object' ? JSON.stringify(value) : value));
   }
   return values.join(' · ');
+}
+
+export function measuredDates(items) {
+  return [...new Set(items.map(item => item.record.date))].sort().reverse();
+}
+
+const recentDays = new Map([['recent-3', 3], ['recent-2', 2]]);
+
+export function dateChoices(dates) {
+  const recent = [...recentDays].filter(([, count]) => dates.length > count)
+    .map(([id, count]) => [id, `最近 ${count} 个归档日`]);
+  return [['', '全部日期'], ...recent, ...dates.map(date => [date, date])];
+}
+
+export function itemsByDate(items, choice) {
+  if (!choice) return items;
+  const count = recentDays.get(choice);
+  if (!count) return items.filter(item => item.record.date === choice);
+  const dates = new Set(measuredDates(items).slice(0, count));
+  return items.filter(item => dates.has(item.record.date));
+}
+
+// Observation dates, versions and individual samples are all categorical on the x-axis.
+export function pointX(index, count, left, right) {
+  return count === 1 ? (left + right) / 2 : left + (right - left) * index / (count - 1);
+}
+
+export function horizontalLabels(widths, left, right, chartWidth, gap = 14) {
+  if (!widths.length) return new Map();
+  const minWidth = widths.reduce((a, b) => Math.min(a, b));
+  const capacity = Math.max(1, Math.floor((chartWidth + gap) / (minWidth + gap)));
+  // Spread labels evenly while reserving room for the first and most recent observations.
+  for (let count = Math.min(capacity, widths.length); count >= 1; count--) {
+    const labels = new Map();
+    let previousEnd = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const index = count === 1 ? widths.length - 1 : Math.round(i * (widths.length - 1) / (count - 1));
+      const half = widths[index] / 2;
+      const x = Math.max(half + 1, Math.min(chartWidth - half - 1, pointX(index, widths.length, left, right)));
+      if (x - half < previousEnd + gap) break;
+      labels.set(index, x);
+      previousEnd = x + half;
+    }
+    if (labels.size === count) return labels;
+  }
+  return new Map();
 }

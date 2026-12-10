@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "operator": "MsAddRmsNorm",
+  "platform": "kirin9050",
+  "date": "2026-12-08",
+  "commit": "0e886a75c55972c3eaf08a034a0c31775bb51c43",
+  "device": "Mate 90 Pro Max · CMM-AL10",
+  "system": "CMM-AL10P 7.0.0.107(SP10C00E108R6P3)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 设备 UT · 热样本",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-08",
+  "id": "model89-20261208-kirin9050-MsAddRmsNorm-2026-12-08-14a57682",
+  "cases": [
+    {
+      "id": "model-433671b9e2445eb7",
+      "group": "Qwen3-4B",
+      "label": "残差加法及归一化 · x[1,1,2560]，gamma[2560]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gamma",
+            "shape": [
+              2560
+            ]
+          },
+          {
+            "name": "x",
+            "shape": [
+              1,
+              1,
+              2560
+            ]
+          },
+          {
+            "name": "y",
+            "shape": [
+              1,
+              1,
+              2560
+            ]
+          }
+        ],
+        "attrs": {
+          "epsilon": 1e-06
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_add_rms_norm_op.py::TestMsAddRmsNorm::test_case[kirin9050-qwen3-4b-s1]",
+      "model_step": "残差加法及归一化",
+      "ut_params": {
+        "platform": "kirin9050",
+        "x_shape": [
+          1,
+          1,
+          2560
+        ],
+        "y_shape": [
+          1,
+          1,
+          2560
+        ],
+        "gamma_shape": [
+          2560
+        ],
+        "epsilon": 1e-06,
+        "atol": 0.01
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "ff1deb1f1120a101d98c38500efa95ad4a86407a5c828bf0af23f644561ec016",
+      "measured_start": "2026-12-08T09:42:58.674636+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:42:16.896961",
+              141.0,
+              755.0
+            ],
+            [
+              "17:42:16.896962",
+              7.0,
+              848.75
+            ],
+            [
+              "17:42:16.896963",
+              7.0,
+              442.5
+            ],
+            [
+              "17:42:16.896964",
+              7.0,
+              400.313
+            ],
+            [
+              "17:42:16.907003",
+              7.0,
+              455.469
+            ],
+            [
+              "17:42:16.907004",
+              7.0,
+              375.31199999999995
+            ],
+            [
+              "17:42:16.907004",
+              7.0,
+              782.969
+            ],
+            [
+              "17:42:16.907005",
+              7.0,
+              444.68800000000005
+            ],
+            [
+              "17:42:16.907005",
+              7.0,
+              342.656
+            ],
+            [
+              "17:42:16.907005",
+              7.0,
+              324.531
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "3e3d2778009dc3c50fb407538727d62129acfe18223806b77f67b2b888a6ed56"
+    },
+    {
+      "id": "model-aa098cfd44c297a2",
+      "group": "Qwen3-4B",
+      "label": "残差加法及归一化 · x[1,64,2560]，gamma[2560]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gamma",
+            "shape": [
+              2560
+            ]
+          },
+          {
+            "name": "x",
+            "shape": [
+              1,
+              64,
+              2560
+            ]
+          },
+          {
+            "name": "y",
+            "shape": [
+              1,
+              64,
+              2560
+            ]
+          }
+        ],
+        "attrs": {
+          "epsilon": 1e-06
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_add_rms_norm_op.py::TestMsAddRmsNorm::test_case[kirin9050-qwen3-4b-s64]",
+      "model_step": "残差加法及归一化",
+      "ut_params": {
+        "platform": "kirin9050",
+        "x_shape": [
+          1,
+          64,
+          2560
+        ],
+        "y_shape": [
+          1,
+          64,
+          2560
+        ],
+        "gamma_shape": [
+          2560
+        ],
+        "epsilon": 1e-06,
+        "atol": 0.01
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "e375b51785eafb889e4d7397e35aaba8dedc22adb12446f3493b66858693b630",
+      "measured_start": "2026-12-08T09:44:17.065658+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:43:35.232747",
+              21.0,
+              304.375
+            ],
+            [
+              "17:43:35.232748",
+              21.0,
+              530.4680000000001
+            ],
+            [
+              "17:43:35.232749",
+              21.0,
+              293.594
+            ],
+            [
+              "17:43:35.232750",
+              21.0,
+              307.031
+            ],
+            [
+              "17:43:35.232752",
+              21.0,
+              287.813
+            ],
+            [
+              "17:43:35.232753",
+              21.0,
+              369.063
+            ],
+            [
+              "17:43:35.232754",
+              21.0,
+              468.281
+            ],
+            [
+              "17:43:35.232755",
+              21.0,
+              343.75
+            ],
+            [
+              "17:43:35.232756",
+              21.0,
+              291.875
+            ],
+            [
+              "17:43:35.232757",
+              21.0,
+              272.656
+            ]
+          ]
+        }
+      ],
+      "ut_source_sha256": "3e3d2778009dc3c50fb407538727d62129acfe18223806b77f67b2b888a6ed56"
+    }
+  ]
+}

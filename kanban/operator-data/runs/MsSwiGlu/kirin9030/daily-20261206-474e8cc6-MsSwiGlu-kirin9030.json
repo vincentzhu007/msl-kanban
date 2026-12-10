@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "operator": "MsSwiGlu",
+  "platform": "kirin9030",
+  "date": "2026-12-06",
+  "commit": "474e8cc6f7a905f57ba722de1a0a3d46b6b9fbde",
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 3 次预热 + 10 次实测",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-09",
+  "daily": {
+    "release_date": "2026-12-06",
+    "commit": "474e8cc6f7a905f57ba722de1a0a3d46b6b9fbde",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261206/master_20261206010016_474e8cc6f7a905f57ba722de1a0a3d46b6b9fbde_newest/lite/ohos_aarch64/",
+    "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "archive_sha256": "573e75cddb5adf84dcc3888b79c3e9def41c92bf1e16be758380aa9970d07fd2",
+    "run_sha256": "f921ce0fd0a4f66052cb89552b774081cb44bad3d168e61d14ccac7c307133b1",
+    "packaged_platforms": [
+      "kirin9020",
+      "kirin9030",
+      "kirinx90"
+    ]
+  },
+  "id": "daily-20261206-474e8cc6-MsSwiGlu-kirin9030",
+  "cases": [
+    {
+      "id": "model-0f2501132993ce73",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[1,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              1,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape0]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          1,
+          512
+        ]
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "12fbc5f7b078d69b1b550782082b28140f1af40d65087a0bd733b895bb75aaa9",
+      "measured_start": "2026-12-09T09:00:52.581586+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:00:11.160149",
+              2.0,
+              217.18699999999998
+            ],
+            [
+              "17:00:11.160149",
+              2.0,
+              249.84400000000002
+            ],
+            [
+              "17:00:11.160150",
+              2.0,
+              257.812
+            ],
+            [
+              "17:00:11.160150",
+              2.0,
+              212.188
+            ],
+            [
+              "17:00:11.160150",
+              2.0,
+              218.438
+            ],
+            [
+              "17:00:11.160151",
+              3.0,
+              212.18699999999998
+            ],
+            [
+              "17:00:11.160151",
+              2.0,
+              217.031
+            ],
+            [
+              "17:00:11.160151",
+              2.0,
+              208.43800000000002
+            ],
+            [
+              "17:00:11.160151",
+              2.0,
+              211.406
+            ],
+            [
+              "17:00:11.160152",
+              2.0,
+              209.68800000000002
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-09",
+        "scope": "full",
+        "platform": "kirin9030",
+        "cycles": 1722,
+        "source": "同一实机 OMC 的内核、tiling 和输入。BUSY、pop、retire 来自 Kirin 9030 CAModel 的 VCD。",
+        "lanes": {
+          "MTE2 · cubecore0": [
+            379,
+            1
+          ],
+          "MTE3 · cubecore0": [
+            162,
+            1
+          ],
+          "SCALAR · cubecore0": [
+            596,
+            1
+          ],
+          "RVEC · veccore0": [
+            333,
+            1
+          ]
+        },
+        "file": "traces/8cf3c2f3bf6c03d853b55bb8ec706f89eae6813a54e3a57e39925543e8bcdabf.json.gz",
+        "lifecycle": {
+          "file": "traces/4d0c8d64b108396df7afe9e553fa2ee4d747a2b917c8335f9c01e9e5655b59ab.json.gz",
+          "sha256": "4d0c8d64b108396df7afe9e553fa2ee4d747a2b917c8335f9c01e9e5655b59ab"
+        },
+        "vcd": {
+          "file": "traces/c204613090c6b3b66b39b35a748308d5eed6d535c6a15fe7928d050567a17578.vcd.gz",
+          "sha256": "c204613090c6b3b66b39b35a748308d5eed6d535c6a15fe7928d050567a17578"
+        },
+        "instructions": {
+          "file": "traces/867068b6293a7da06463e0ea1d62d3ff1f540bc5aaeef9d4518dfc8d89422edd.json.gz",
+          "note": "独立回放 · DDK 自带 9030 CAModel 的指令日志，单位为模拟周期。 两版模拟器的指令时刻有差异。",
+          "cycles": 882,
+          "scope": "full",
+          "sha256": "867068b6293a7da06463e0ea1d62d3ff1f540bc5aaeef9d4518dfc8d89422edd"
+        },
+        "kernel_sha256": "87de862096e38e84773072152cef4677cb3ef7465979a17d13e51a2ba68b855c",
+        "omc_sha256": "12fbc5f7b078d69b1b550782082b28140f1af40d65087a0bd733b895bb75aaa9",
+        "crosscheck": {
+          "matching_tracks": 0,
+          "checked_tracks": 4,
+          "mismatch": [
+            "pem.cubecore0.instr_log.dump",
+            "pem.cubecore0.instr_popped_log.dump",
+            "pem.veccore0.instr_log.dump",
+            "pem.veccore0.instr_popped_log.dump"
+          ],
+          "full_outputs_equal": true
+        },
+        "sha256": "8cf3c2f3bf6c03d853b55bb8ec706f89eae6813a54e3a57e39925543e8bcdabf"
+      }
+    },
+    {
+      "id": "model-b8dadd264d426a70",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[64,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              64,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape1]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          64,
+          512
+        ]
+      },
+      "note": "每个热样本的时间取自 SDK start time，保留设备日内时间。SDK 列记录目标算子 NPU 耗时，RunSync 列记录整个 OMC 的墙钟耗时。",
+      "omc_sha256": "e846d44322b25b9b816182aab304b63cd7e484740e62ae581addd38fcdebb37a",
+      "measured_start": "2026-12-09T09:01:48.164777+00:00",
+      "accuracy": {
+        "summary": "该 UT 的设备输出通过仓库中的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "17:01:06.847815",
+              7.0,
+              196.094
+            ],
+            [
+              "17:01:06.847815",
+              7.0,
+              183.594
+            ],
+            [
+              "17:01:06.847816",
+              7.0,
+              175.781
+            ],
+            [
+              "17:01:06.847817",
+              7.0,
+              211.25
+            ],
+            [
+              "17:01:06.847818",
+              7.0,
+              269.531
+            ],
+            [
+              "17:01:06.847818",
+              7.0,
+              230.469
+            ],
+            [
+              "17:01:06.847819",
+              7.0,
+              496.875
+            ],
+            [
+              "17:01:06.847820",
+              7.0,
+              240.156
+            ],
+            [
+              "17:01:06.847821",
+              7.0,
+              238.437
+            ],
+            [
+              "17:01:06.847821",
+              7.0,
+              240.93800000000002
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-09",
+        "scope": "full",
+        "platform": "kirin9030",
+        "cycles": 9246,
+        "source": "同一实机 OMC 的内核、tiling 和输入。BUSY、pop、retire 来自 Kirin 9030 CAModel 的 VCD。",
+        "lanes": {
+          "MTE2 · cubecore0": [
+            6447,
+            1
+          ],
+          "MTE3 · cubecore0": [
+            2623,
+            3
+          ],
+          "SCALAR · cubecore0": [
+            750,
+            16
+          ],
+          "RVEC · veccore0": [
+            3584,
+            3
+          ]
+        },
+        "file": "traces/ec4b75ecd807cd84def1f375dfc826cf2788ee04c5ce666dd0219ca6317528b5.json.gz",
+        "lifecycle": {
+          "file": "traces/1ae101417176c822fb5f4986e65b7a7304a88720898c3808fac2e1a092aae9ec.json.gz",
+          "sha256": "1ae101417176c822fb5f4986e65b7a7304a88720898c3808fac2e1a092aae9ec"
+        },
+        "vcd": {
+          "file": "traces/0954382c30a4f25a81c610e672f9249fe2b08fefcdf564b377949391174566a9.vcd.gz",
+          "sha256": "0954382c30a4f25a81c610e672f9249fe2b08fefcdf564b377949391174566a9"
+        },
+        "instructions": {
+          "file": "traces/847a6b9652ab8d36023b9df3f67f165bbea7fcbc5603462f99f9e54498bd667f.json.gz",
+          "note": "独立回放 · DDK 自带 9030 CAModel 的指令日志，单位为模拟周期。 两版模拟器的指令时刻有差异。",
+          "cycles": 9246,
+          "scope": "full",
+          "sha256": "847a6b9652ab8d36023b9df3f67f165bbea7fcbc5603462f99f9e54498bd667f"
+        },
+        "kernel_sha256": "db07e4e4f1455c1bb1037e30ea8e573541346176ea19bbb7cb30f86534605dd2",
+        "omc_sha256": "e846d44322b25b9b816182aab304b63cd7e484740e62ae581addd38fcdebb37a",
+        "crosscheck": {
+          "matching_tracks": 3,
+          "checked_tracks": 4,
+          "mismatch": [
+            "pem.cubecore0.instr_log.dump"
+          ],
+          "full_outputs_equal": true
+        },
+        "sha256": "ec4b75ecd807cd84def1f375dfc826cf2788ee04c5ce666dd0219ca6317528b5"
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { readFile, readdir, mkdir, writeFile, copyFile, cp, rm } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, copyFile, cp, rm, stat } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -69,12 +69,21 @@ async function copyOperators() {
   await rm(target, {recursive: true, force: true});
   await mkdir(target, {recursive: true});
   const copied = new Set();
+  const redirects = [];
+  const pagesCommit = process.env.CF_PAGES_COMMIT_SHA;
+  if (pagesCommit && !/^[0-9a-f]{40}$/.test(pagesCommit)) throw new Error('Invalid Pages build commit');
   async function copyData(path) {
     if (copied.has(path)) return;
+    copied.add(path);
+    const src = join(operatorData, path);
+    // Pages caps each asset at 25 MiB. Keep large raw waveforms downloadable from this revision.
+    if (pagesCommit && path.endsWith('.vcd.gz') && (await stat(src)).size > 25 * 1024 * 1024) {
+      redirects.push(`/operator-data/${path} https://raw.githubusercontent.com/vincentzhu007/msl-kanban/${pagesCommit}/kanban/operator-data/${path} 302`);
+      return;
+    }
     const dest = join(target, path);
     await mkdir(resolve(dest, '..'), {recursive: true});
-    await copyFile(join(operatorData, path), dest);
-    copied.add(path);
+    await copyFile(src, dest);
   }
   for (const [operator, platforms] of Object.entries(catalog.operators)) {
     for (const [platform, files] of Object.entries(platforms)) {
@@ -88,9 +97,10 @@ async function copyOperators() {
           throw new Error(`Operator record does not match the catalog: ${path}`);
         }
         for (const item of [...record.cases, ...(record.simulations ?? [])]) {
-          for (const trace of [item.trace, item.trace?.lifecycle, item.trace?.instructions].filter(Boolean)) {
+          for (const trace of [item.trace, item.trace?.lifecycle, item.trace?.instructions, item.trace?.vcd].filter(Boolean)) {
             if (!/^[0-9a-f]{64}$/.test(trace.sha256) ||
-                ![`traces/${trace.sha256}.json`, `traces/${trace.sha256}.json.gz`].includes(trace.file)) {
+                !(trace === item.trace?.vcd ? [`traces/${trace.sha256}.vcd.gz`] :
+                  [`traces/${trace.sha256}.json`, `traces/${trace.sha256}.json.gz`]).includes(trace.file)) {
               throw new Error(`Invalid trace attachment: ${trace.file}`);
             }
             await copyData(trace.file);
@@ -101,6 +111,10 @@ async function copyOperators() {
     }
   }
   await copyData('catalog.json');
+  await copyData('models.json');
+  const rules = join(output, '_redirects');
+  if (redirects.length) await writeFile(rules, redirects.join('\n') + '\n');
+  else await rm(rules, {force: true});
   const operatorAssets = join(source, 'operators');
   const pageTarget = join(output, 'operators');
   await rm(pageTarget, {recursive: true, force: true});

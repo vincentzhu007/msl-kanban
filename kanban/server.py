@@ -13,8 +13,8 @@ from urllib.parse import urlsplit
 BASE = Path(__file__).resolve().parent
 LOGGER = logging.getLogger(__name__)
 OPERATOR_DATA = re.compile(
-    r'/operator-data/(?:catalog\.json|runs/(?:[A-Za-z0-9_-]+/){2}[A-Za-z0-9_-]+\.json'
-    r'|traces/[0-9a-f]{64}\.json(?:\.gz)?)'
+    r'/operator-data/(?:(?:catalog|models)\.json|runs/(?:[A-Za-z0-9_-]+/){2}[A-Za-z0-9_-]+\.json'
+    r'|traces/[0-9a-f]{64}(?:\.json(?:\.gz)?|\.vcd\.gz))'
 )
 
 

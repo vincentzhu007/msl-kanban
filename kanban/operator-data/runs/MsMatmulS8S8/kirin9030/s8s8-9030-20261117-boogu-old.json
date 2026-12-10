@@ -319,7 +319,11 @@
           "sha256": "8a472cb0f3536c00bd7e98b9ed99ec788624a628dbc817c6034fb1b0bf8abb3a"
         },
         "platform": "kirin9030",
-        "sha256": "b5ffb1af21c0199c06e47da0ce1d260739871322164730b3a81c387e700c39fb"
+        "sha256": "b5ffb1af21c0199c06e47da0ce1d260739871322164730b3a81c387e700c39fb",
+        "vcd": {
+          "file": "traces/acfd86beaaf92b898e9e7e76e25e39399aa1464c438c51c752a5408709709409.vcd.gz",
+          "sha256": "acfd86beaaf92b898e9e7e76e25e39399aa1464c438c51c752a5408709709409"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -647,7 +651,11 @@
           "sha256": "91cc364a2930ebe12fb0e15f4a064358fb1127a1c57808a270154468fe363f55"
         },
         "platform": "kirin9030",
-        "sha256": "24f70f6ad4768ddd92d48a66c20dc3a585e80d96451850659b67178a408c3804"
+        "sha256": "24f70f6ad4768ddd92d48a66c20dc3a585e80d96451850659b67178a408c3804",
+        "vcd": {
+          "file": "traces/3325553420eb21370dbccdaf8ad2267f8de85f76f1307913c3acea4d7291997b.vcd.gz",
+          "sha256": "3325553420eb21370dbccdaf8ad2267f8de85f76f1307913c3acea4d7291997b"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -975,7 +983,11 @@
           "sha256": "22727ddd97c5ad53968ae6d1fef6155e378dcfe5f84aa39a493c27113d91b513"
         },
         "platform": "kirin9030",
-        "sha256": "e0b874486e6497dd132439eff237b2b3b4a5646b2982eb40d63a09ab5a78e58e"
+        "sha256": "e0b874486e6497dd132439eff237b2b3b4a5646b2982eb40d63a09ab5a78e58e",
+        "vcd": {
+          "file": "traces/16134116ed3c1dd9996e830b846615e5fcaf33479461988da9a5cf34ff4a637c.vcd.gz",
+          "sha256": "16134116ed3c1dd9996e830b846615e5fcaf33479461988da9a5cf34ff4a637c"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -1303,7 +1315,11 @@
           "sha256": "3e1415ab79cb0a10e98d96d4ac442e30e30862a6a569d36c69e44558fd9b62ba"
         },
         "platform": "kirin9030",
-        "sha256": "4abe33849b8473836c8eac95f68e7b15617797bc4cd3a11bf4719e2d87101329"
+        "sha256": "4abe33849b8473836c8eac95f68e7b15617797bc4cd3a11bf4719e2d87101329",
+        "vcd": {
+          "file": "traces/f8ee171120d9d4ab3e2e84c990fe6fb141e72d87ea7251d0be5c09baa4d84fca.vcd.gz",
+          "sha256": "f8ee171120d9d4ab3e2e84c990fe6fb141e72d87ea7251d0be5c09baa4d84fca"
+        }
       },
       "pipeline": {
         "cycles": 160000,

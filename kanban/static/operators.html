@@ -6,6 +6,8 @@
   <title>算子性能 · MindSpore Lite Kanban</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/operators/style.css">
+  <link rel="stylesheet" href="/operators/model-view.css">
+  <link rel="stylesheet" href="/operators/operator-picker.css">
 </head>
 <body class="operator-page">
 <nav class="site-nav" aria-label="主导航">
@@ -14,19 +16,43 @@
 </nav>
 <header>
   <div>
-    <div class="eyebrow">MindSpore Lite KANBAN / OPERATOR PERFORMANCE</div>
     <h1>算子性能</h1>
-    <p>单算子实机耗时、版本趋势与 CAModel 流水</p>
   </div>
 </header>
 <main>
   <section class="panel detail-filters">
-    <div class="filter-grid operator-filters">
-      <label>算子<select id="operator" disabled></select></label>
-      <label>平台<select id="platform" disabled></select></label>
+    <div class="browse-toolbar">
+      <div id="browse-modes" role="group" aria-label="浏览方式">
+        <button type="button" data-view="operator" aria-pressed="true" aria-controls="operator-filters">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>按算子
+        </button>
+        <button type="button" data-view="model" aria-pressed="false" aria-controls="model-filters model-view">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="5" rx="1"/><path d="M10 7v3.5M5 13v-2.5h10V13"/><rect x="2.5" y="13" width="5" height="4.5" rx="1"/><rect x="12.5" y="13" width="5" height="4.5" rx="1"/></svg>按模型
+        </button>
+      </div>
+      <label class="platform-filter">平台<select id="platform" disabled></select></label>
+    </div>
+    <div id="daily-source" class="daily-source" hidden></div>
+    <div id="operator-filters" class="filter-grid operator-filters">
+      <div class="op-field">
+        <label id="operator-native-label">算子<select id="operator" disabled></select></label>
+        <div id="operator-custom" hidden>
+          <label id="operator-label" for="operator-trigger">算子</label>
+          <button type="button" id="operator-trigger" aria-haspopup="dialog" aria-expanded="false"
+                  aria-controls="operator-picker" aria-labelledby="operator-label operator-current" disabled>
+            <svg class="op-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>
+            <span id="operator-current">选择算子</span>
+            <svg class="op-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          </button>
+        </div>
+      </div>
       <label>场景<select id="group" disabled></select></label>
       <label>规格<select id="case" disabled></select></label>
     </div>
+    <div id="model-filters" hidden>
+      <label>模型<select id="model" disabled></select></label>
+    </div>
+    <div id="model-view" hidden></div>
     <div class="filter-footer">
       <div id="status" role="status">正在加载算子记录…</div>
       <button id="refresh">刷新数据</button>
@@ -35,7 +61,7 @@
   </section>
   <section class="panel trend-panel" id="trend" hidden>
     <div class="toolbar">
-      <h2>耗时趋势</h2>
+      <div><h2 tabindex="-1" id="trend-heading">耗时趋势</h2><p id="trend-context"></p></div>
       <div class="operator-tabs" id="axes" aria-label="趋势横轴">
         <button type="button" data-axis="day" aria-pressed="true">按日期</button>
         <button type="button" data-axis="version" aria-pressed="false">按版本</button>
@@ -45,6 +71,7 @@
     <div class="operator-controls">
       <label>日期<select id="date"><option value="">全部日期</option></select></label>
       <label>耗时指标<select id="metric"><option value="1">NPU 算子耗时</option><option value="2">RunSync 墙钟耗时</option></select></label>
+      <label>纵轴<select id="y-scale"><option value="auto">自动</option><option value="linear">线性</option><option value="log">对数</option></select></label>
     </div>
     <p id="trend-note" class="note"></p>
     <div class="operator-chart-wrap">
@@ -76,6 +103,7 @@
         <button id="open-trace" type="button">打开 Perfetto</button>
         <button id="open-trace-tab" type="button">在新标签页打开</button>
         <a id="download-trace" download>下载 JSON</a>
+        <a id="download-vcd" download hidden>下载 VCD</a>
       </div>
     </div>
     <p id="trace-source" class="note"></p>
@@ -87,6 +115,40 @@
   </section>
   <footer>MindSpore Lite Kanban · 页面可见时每 15 分钟检查性能数据更新</footer>
 </main>
+<dialog class="op-dialog" id="operator-picker" aria-labelledby="operator-picker-title">
+  <div class="op-picker-shell">
+    <div class="op-picker-header">
+      <h2 id="operator-picker-title">选择算子</h2>
+      <button type="button" class="op-close" id="operator-close" aria-label="关闭">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+      </button>
+    </div>
+    <div class="op-search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+      <input type="search" id="operator-search" role="combobox" autocomplete="off" autofocus
+             aria-label="搜索算子名称或类型" aria-expanded="true" aria-controls="operator-options"
+             aria-autocomplete="list" placeholder="搜索算子名称或类型">
+    </div>
+    <div class="op-directory">
+      <div class="op-families" id="operator-families" role="group" aria-label="算子类型"></div>
+      <div class="op-results">
+        <div class="op-list-tools">
+          <label class="op-measured"><input type="checkbox" id="operator-only-measured">仅本平台有实测</label>
+          <select id="operator-sort" aria-label="排序方式">
+            <option value="asc">名称 A–Z</option><option value="desc">名称 Z–A</option>
+            <option value="specs">规格从多到少</option>
+          </select>
+        </div>
+        <div class="op-list" id="operator-options" role="listbox" aria-label="算子" tabindex="0"></div>
+        <p class="op-no-matches" id="operator-empty" hidden>未找到匹配的算子</p>
+      </div>
+    </div>
+    <div class="op-picker-foot">
+      <output id="operator-count" aria-live="polite"></output>
+      <button type="button" class="op-reset" id="operator-reset" hidden>清除筛选</button>
+    </div>
+  </div>
+</dialog>
 <script type="module" src="/operators/app.mjs"></script>
 </body>
 </html>

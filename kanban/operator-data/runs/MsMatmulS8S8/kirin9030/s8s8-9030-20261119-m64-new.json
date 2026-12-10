@@ -210,7 +210,11 @@
           "sha256": "7daf531d527a62e36dab654c74c68c74af956a62288c516d0d04725c7d11b760"
         },
         "platform": "kirin9030",
-        "sha256": "881810bef1c620b3a8ff91e9035df8ea2643a40292ddeb32268d0264aefd2000"
+        "sha256": "881810bef1c620b3a8ff91e9035df8ea2643a40292ddeb32268d0264aefd2000",
+        "vcd": {
+          "file": "traces/9256142437aafbeaecbc999a948026d25da5d051d3c1b06bfa1d8914dff918d5.vcd.gz",
+          "sha256": "9256142437aafbeaecbc999a948026d25da5d051d3c1b06bfa1d8914dff918d5"
+        }
       },
       "pipeline": {
         "cycles": 565590,
@@ -430,7 +434,11 @@
           "sha256": "b8ceb087805156156d8cfa08475b1dba8a2fc2530167ac7993a646622707caa0"
         },
         "platform": "kirin9030",
-        "sha256": "a7680e69a267d35342d676cb227759ba55545e1b9eec8c02b3d7e49debc50e41"
+        "sha256": "a7680e69a267d35342d676cb227759ba55545e1b9eec8c02b3d7e49debc50e41",
+        "vcd": {
+          "file": "traces/e8ffb6fad84e9146581f801b1efd4dc8965830a1438f64dc6c20f1dc6f64d7e9.vcd.gz",
+          "sha256": "e8ffb6fad84e9146581f801b1efd4dc8965830a1438f64dc6c20f1dc6f64d7e9"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -650,7 +658,11 @@
           "sha256": "060b5255c768c67c977e9c6225330e1952c59b2a52a57ed1205eba6254ea8523"
         },
         "platform": "kirin9030",
-        "sha256": "dbc27bdb11c1fc1348bea1931222aaf9ee93b7c38ed853ece50359fd4a3af721"
+        "sha256": "dbc27bdb11c1fc1348bea1931222aaf9ee93b7c38ed853ece50359fd4a3af721",
+        "vcd": {
+          "file": "traces/e03557f0c933aabb36e094754cdeac874d139e2f6cf1332d47d3b49da6e2c79f.vcd.gz",
+          "sha256": "e03557f0c933aabb36e094754cdeac874d139e2f6cf1332d47d3b49da6e2c79f"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -870,7 +882,11 @@
           "sha256": "1ffe2879e13ebe4d3d9a242db3713290182f2559266c40823a241f8172238a99"
         },
         "platform": "kirin9030",
-        "sha256": "88a70b50d1ae1402c7a9ccdc4c8365245831373cc40cec3a6d01c99bdeeb12de"
+        "sha256": "88a70b50d1ae1402c7a9ccdc4c8365245831373cc40cec3a6d01c99bdeeb12de",
+        "vcd": {
+          "file": "traces/80aa87ae6364fe590abe3ac69ea84e471de5c2e2033b2bc958fdf332f4cbc1d8.vcd.gz",
+          "sha256": "80aa87ae6364fe590abe3ac69ea84e471de5c2e2033b2bc958fdf332f4cbc1d8"
+        }
       },
       "pipeline": {
         "cycles": 160000,
@@ -1090,7 +1106,11 @@
           "sha256": "ba745342c7c393b26ebd3b4654966fcc406b6a522a10f413d3efbf74e138c51a"
         },
         "platform": "kirin9030",
-        "sha256": "77f9fb0e3f7b6831ecd636e2e8a4b9a3b2f5ad46797382fd07da85d72c9585bf"
+        "sha256": "77f9fb0e3f7b6831ecd636e2e8a4b9a3b2f5ad46797382fd07da85d72c9585bf",
+        "vcd": {
+          "file": "traces/36620706dcb942b1b2169fa1257041e0176d3f014723c03783ee8566f762d42a.vcd.gz",
+          "sha256": "36620706dcb942b1b2169fa1257041e0176d3f014723c03783ee8566f762d42a"
+        }
       },
       "pipeline": {
         "cycles": 160000,

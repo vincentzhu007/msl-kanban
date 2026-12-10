@@ -336,7 +336,11 @@
           "sha256": "6cbed3402d5348d887a379f88beb5966df8d2b9785a1a12feb50d60425e8a3ca"
         },
         "platform": "kirin9030",
-        "sha256": "6fe458b7d83457df39553d600c9c410ece79fee52aed23af5c2c53a19bd68916"
+        "sha256": "6fe458b7d83457df39553d600c9c410ece79fee52aed23af5c2c53a19bd68916",
+        "vcd": {
+          "file": "traces/17f478b06bb01f03aad139396e989637ebeb5c8c93dd39597f68b861e8e887a9.vcd.gz",
+          "sha256": "17f478b06bb01f03aad139396e989637ebeb5c8c93dd39597f68b861e8e887a9"
+        }
       },
       "spec": {
         "dimensions": {

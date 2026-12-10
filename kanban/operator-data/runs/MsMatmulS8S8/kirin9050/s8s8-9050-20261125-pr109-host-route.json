@@ -338,6 +338,10 @@
         "instructions": {
           "file": "traces/03d97d6b07921051aa6c108afac5770cb5aa54a1052e41d633c8af3de2733f0b.json.gz",
           "sha256": "03d97d6b07921051aa6c108afac5770cb5aa54a1052e41d633c8af3de2733f0b"
+        },
+        "vcd": {
+          "file": "traces/c372ad6a72a24516d10e11543795f17bdced71cabcce13728b1271f5615aa75a.vcd.gz",
+          "sha256": "c372ad6a72a24516d10e11543795f17bdced71cabcce13728b1271f5615aa75a"
         }
       }
     },
@@ -666,6 +670,10 @@
         "instructions": {
           "file": "traces/04f4eb68c0766027c50a18e9afbf75e2ec08af9a1cce5af3bc3141248a35974e.json.gz",
           "sha256": "04f4eb68c0766027c50a18e9afbf75e2ec08af9a1cce5af3bc3141248a35974e"
+        },
+        "vcd": {
+          "file": "traces/abdb8de9c716c30526fab25015e118f1cce1fe260139c9a2b02ecfdcceabdcff.vcd.gz",
+          "sha256": "abdb8de9c716c30526fab25015e118f1cce1fe260139c9a2b02ecfdcceabdcff"
         }
       }
     },
@@ -994,6 +1002,10 @@
         "instructions": {
           "file": "traces/8889918334d0aac0e8bb8478bc54786551346938e8b8ac73045d29396ac0fadd.json.gz",
           "sha256": "8889918334d0aac0e8bb8478bc54786551346938e8b8ac73045d29396ac0fadd"
+        },
+        "vcd": {
+          "file": "traces/1e951f812ff3304f791c60424bbfc3c40e5026dbe4155451da1204cc4a96d793.vcd.gz",
+          "sha256": "1e951f812ff3304f791c60424bbfc3c40e5026dbe4155451da1204cc4a96d793"
         }
       }
     },
@@ -1322,6 +1334,10 @@
         "instructions": {
           "file": "traces/762809c516ec15e2c3bbe3f185b81055b8e09f90ef1a3ce191b8935f925f76dc.json.gz",
           "sha256": "762809c516ec15e2c3bbe3f185b81055b8e09f90ef1a3ce191b8935f925f76dc"
+        },
+        "vcd": {
+          "file": "traces/c3f026d3424a5addbf3cb681cd585f5028a006fd002d15a3b316b692bf903f04.vcd.gz",
+          "sha256": "c3f026d3424a5addbf3cb681cd585f5028a006fd002d15a3b316b692bf903f04"
         }
       }
     },
@@ -1632,6 +1648,10 @@
         "instructions": {
           "file": "traces/b5ecefb52d5451b647130a08b23f7abf8e92b1693c166e0a51cd28a96feff80a.json.gz",
           "sha256": "b5ecefb52d5451b647130a08b23f7abf8e92b1693c166e0a51cd28a96feff80a"
+        },
+        "vcd": {
+          "file": "traces/7ffbe4300381c1bdc24599e519301f106a858b015fdc33c93434439bc9c63c51.vcd.gz",
+          "sha256": "7ffbe4300381c1bdc24599e519301f106a858b015fdc33c93434439bc9c63c51"
         }
       }
     }
