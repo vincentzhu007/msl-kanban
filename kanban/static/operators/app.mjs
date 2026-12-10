@@ -181,16 +181,25 @@ async function loadView(wanted, refreshing = false) {
     $('model-view').hidden = false;
     const focus = refreshing ? selection() : wanted;
     chooseStep(focus.step, {operator: focus.operator, caseId: focus.case}, focus);
-    const counts = new Map();
+    const measured = new Set();
+    const comparisons = new Set();
+    const measuredOperators = new Set();
     for (const op of bindings) {
       for (const id of op.cases?.[platform] ?? []) {
         if (!lookup(op.operator, id)) continue;
-        if (!counts.has(op.operator)) counts.set(op.operator, new Set());
-        counts.get(op.operator).add(id);
+        const key = op.operator + '/' + id;
+        if (op.kind === 'benchmark') {
+          comparisons.add(key);
+        } else {
+          measured.add(key);
+          measuredOperators.add(op.operator);
+        }
       }
     }
-    const count = [...counts.values()].reduce((total, cases) => total + cases.size, 0);
-    $('status').textContent = next.platforms[platform] + ' · ' + counts.size + ' 个有实测的算子 · ' + count + ' 个实测规格';
+    const comparisonCount = [...comparisons].filter(key => !measured.has(key)).length;
+    const totals = [next.platforms[platform], measuredOperators.size + ' 个有实测的算子', measured.size + ' 个实测规格'];
+    if (comparisonCount) totals.push('另有 ' + comparisonCount + ' 项同形对照');
+    $('status').textContent = totals.join(' · ');
   } catch (error) {
     if (token === request) {
       $('status').textContent = '';

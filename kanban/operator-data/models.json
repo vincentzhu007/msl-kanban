@@ -63,6 +63,28 @@
                       "model-3983c3842eeab4d5"
                     ]
                   }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "Q",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-4096",
+                      "g128-64-2560-4096"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "Q",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-4096",
+                      "g128-64-2560-4096"
+                    ]
+                  }
                 }
               ]
             },
@@ -83,6 +105,28 @@
                     "kirin9050": [
                       "model-c4a4384e1c5969b8",
                       "model-8fdeaa7d9e8c61ea"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-1024",
+                      "g128-64-2560-1024"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-1024",
+                      "g128-64-2560-1024"
                     ]
                   }
                 }
@@ -177,6 +221,28 @@
                       "model-4c6d490c580fc1c3"
                     ]
                   }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2560",
+                      "g128-64-4096-2560"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2560",
+                      "g128-64-4096-2560"
+                    ]
+                  }
                 }
               ]
             }
@@ -225,6 +291,28 @@
                     "kirin9050": [
                       "model-f716ee8a6d026e8a",
                       "model-a8becd21ebe52e2c"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "Gate / Up",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-9728",
+                      "g128-64-2560-9728"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "Gate / Up",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2560-9728",
+                      "g128-64-2560-9728"
                     ]
                   }
                 }
@@ -427,7 +515,34 @@
               "id": "gdn-qkv",
               "name": "QKV、门与状态参数投影",
               "shape": "2048 → 8192 / 4096 / 32 / 32",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-4096",
+                      "g128-64-2048-4096"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-4096",
+                      "g128-64-2048-4096"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "id": "gdn-conv",
@@ -474,7 +589,30 @@
               "id": "gdn-out",
               "name": "门控归一化与 O 投影",
               "shape": "[1,S,32,128] → 4096 → 2048",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -487,7 +625,34 @@
               "id": "gqa-qkv",
               "name": "Q / K / V 与输出门",
               "shape": "Q+gate 2048 → 8192 · K/V 2048 → 512",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "Q+gate、K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-512",
+                      "g128-64-2048-512"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "Q+gate、K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-512",
+                      "g128-64-2048-512"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "id": "gqa-rope",
@@ -523,6 +688,28 @@
                   "cases": {
                     "kirin9030": [],
                     "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
                   }
                 }
               ]
@@ -566,6 +753,32 @@
                     "kirin9050": [
                       "model-b8dadd264d426a70",
                       "model-0f2501132993ce73"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "共享专家 Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-512",
+                      "g128-64-2048-512",
+                      "g128-1-512-2048",
+                      "g128-64-512-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "共享专家 Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-512",
+                      "g128-64-2048-512",
+                      "g128-1-512-2048",
+                      "g128-64-512-2048"
                     ]
                   }
                 }
@@ -686,6 +899,28 @@
                     "kirin9030": [],
                     "kirin9050": []
                   }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-1024-6144",
+                      "g128-64-1024-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-1024-6144",
+                      "g128-64-1024-2048"
+                    ]
+                  }
                 }
               ]
             },
@@ -731,7 +966,28 @@
               "id": "gdn-out",
               "name": "门控归一化与 O 投影",
               "shape": "[1,64,16,128] → 2048 → 1024",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-2048-1024"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-2048-1024"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -775,6 +1031,26 @@
                     "kirin9030": [],
                     "kirin9050": []
                   }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-2048-1024"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-2048-1024"
+                    ]
+                  }
                 }
               ]
             }
@@ -811,6 +1087,28 @@
                   "cases": {
                     "kirin9030": [],
                     "kirin9050": []
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-1024-3584",
+                      "g128-64-3584-1024"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-64-1024-3584",
+                      "g128-64-3584-1024"
+                    ]
                   }
                 }
               ]
@@ -910,7 +1208,34 @@
               "id": "gdn-qkv",
               "name": "QKV、门与状态参数投影",
               "shape": "2048 → 8192 / 4096 / 32 / 32",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-4096",
+                      "g128-64-2048-4096"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "联合 QKV、Z",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-4096",
+                      "g128-64-2048-4096"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "id": "gdn-conv",
@@ -957,7 +1282,30 @@
               "id": "gdn-out",
               "name": "门控归一化与 O 投影",
               "shape": "[1,S,32,128] → 4096 → 2048",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -978,6 +1326,32 @@
                     "kirin9030": [],
                     "kirin9050": []
                   }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "Q+gate、K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-512",
+                      "g128-64-2048-512"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "Q+gate、K / V",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-8192",
+                      "g128-64-2048-8192",
+                      "g128-1-2048-512",
+                      "g128-64-2048-512"
+                    ]
+                  }
                 }
               ]
             },
@@ -991,7 +1365,30 @@
               "id": "qsa-attn",
               "name": "索引注意力与 O 投影",
               "shape": "每个 Q 查询入选 KV · O 4096 → 2048",
-              "operators": []
+              "operators": [
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "仅输出投影",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-4096-2048",
+                      "g128-64-4096-2048"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1023,6 +1420,32 @@
                     "kirin9050": [
                       "model-b8dadd264d426a70",
                       "model-0f2501132993ce73"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S4K",
+                  "kind": "benchmark",
+                  "role": "共享专家 Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-512",
+                      "g128-64-2048-512",
+                      "g128-1-512-2048",
+                      "g128-64-512-2048"
+                    ]
+                  }
+                },
+                {
+                  "operator": "MsMatmulS8S2K",
+                  "kind": "benchmark",
+                  "role": "共享专家 Gate / Up、Down",
+                  "cases": {
+                    "kirin9050": [
+                      "g128-1-2048-512",
+                      "g128-64-2048-512",
+                      "g128-1-512-2048",
+                      "g128-64-512-2048"
                     ]
                   }
                 }

@@ -116,7 +116,8 @@ function stepDetail(step, stage, context, selected, recent) {
   heading.append(element('span', 'mv-context', stage.name), title);
   if (step.shape) heading.append(element('p', 'mv-shape', step.shape));
   panel.append(heading);
-  if (!step.operators.length) {
+  const visible = step.operators.filter(op => op.kind !== 'benchmark' || op.cases?.[context.platform]?.length);
+  if (!visible.length) {
     panel.append(element('p', 'mv-empty', '暂无独立算子映射'));
     return panel;
   }
@@ -124,7 +125,9 @@ function stepDetail(step, stage, context, selected, recent) {
   const label = element('div', 'mv-column-titles');
   label.append(element('span', '', '算子 / 规格'), element('span', '', 'NPU 耗时'));
   panel.append(label);
-  for (const op of step.operators) {
+  const comparisons = element('section', 'mv-comparisons');
+  comparisons.setAttribute('aria-label', '同形对照');
+  for (const op of visible) {
     const block = element('div', 'mv-op');
     const name = element('div', 'mv-op-heading');
     const cases = measuredCases(op, context.platform, context.lookup);
@@ -140,16 +143,21 @@ function stepDetail(step, stage, context, selected, recent) {
       name.append(element('strong', '', op.operator));
     }
     if (op.role) name.append(element('span', 'mv-role', op.role));
-    const kind = {benchmark: '同形对照', candidate: '候选映射'}[op.kind];
-    if (kind) name.append(element('span', 'mv-kind', kind));
+    if (op.kind === 'candidate') name.append(element('span', 'mv-kind', '候选映射'));
     block.append(name);
     if (cases.length) {
       for (const item of cases) block.append(caseButton(item, selected, context.onCase));
     } else {
       block.append(element('p', 'mv-no-data', context.missingPackage ?? '该平台暂无实测'));
     }
-    panel.append(block);
+    if (op.kind === 'benchmark') {
+      if (!comparisons.childElementCount) comparisons.append(element('h4', '', '同形对照'));
+      comparisons.append(block);
+    } else {
+      panel.append(block);
+    }
   }
+  if (comparisons.childElementCount) panel.append(comparisons);
   return panel;
 }
 

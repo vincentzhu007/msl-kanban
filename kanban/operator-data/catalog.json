@@ -132,6 +132,20 @@
       "kirin9050": [
         "runs/MsTransRopeScatterNDUpdate/kirin9050/model89-20261208-kirin9050-MsTransRopeScatterNDUpdate-2026-12-08-14a57682.json"
       ]
+    },
+    "MsMatmulS8S4K": {
+      "kirin9050": [
+        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-03-s4k-g128.json",
+        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-08-s4k-g128.json",
+        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-10-s4k-g128.json"
+      ]
+    },
+    "MsMatmulS8S2K": {
+      "kirin9050": [
+        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-03-s2k-g128.json",
+        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-08-s2k-g128.json",
+        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-10-s2k-g128.json"
+      ]
     }
   },
   "latest_daily": {
@@ -319,6 +333,22 @@
         "records": 3,
         "rounds": 3,
         "samples": 30
+      }
+    },
+    "MsMatmulS8S4K": {
+      "kirin9050": {
+        "specs": 23,
+        "records": 27,
+        "rounds": 35,
+        "samples": 1050
+      }
+    },
+    "MsMatmulS8S2K": {
+      "kirin9050": {
+        "specs": 23,
+        "records": 27,
+        "rounds": 35,
+        "samples": 1050
       }
     }
   }
