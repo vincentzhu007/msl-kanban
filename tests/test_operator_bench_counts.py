@@ -10,10 +10,10 @@ from operator_bench import import_results, read, write
 
 
 class OperatorCountsTests(unittest.TestCase):
-    def test_source_history_keeps_the_daily_baseline_and_limits_model_scope(self):
+    def test_public_daily_requires_a_packaged_platform_and_local_history_remains_separate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            daily = {'release_date': '2026-12-06', 'platform_status': {'chipB': 'missing'}}
+            daily = {'release_date': '2026-12-06', 'commit': 'b' * 40, 'platform_status': {'chipB': 'missing'}}
             write(root / 'catalog.json', dict(schema_version=1, scope='model-daily', latest_daily=daily,
                                               platforms={'chipA': 'A', 'chipB': 'B'}, operators={'Matmul': {}}))
             bindings = [{'operator': name, 'cases': {'chipB': ['model']}} for name in ('Matmul', 'Hidden')]
@@ -25,14 +25,29 @@ class OperatorCountsTests(unittest.TestCase):
                           protocol='test', mode='normal', cases=[case])
             with self.assertRaises(ValueError):
                 import_results([(result, root)], root)
+            with self.assertRaises(ValueError):
+                import_results([(result, root)], root, history=True)
+            release = dict(release_date=result['date'], commit=result['commit'], archive_sha256='1' * 64,
+                           run_sha256='2' * 64, archive_url='https://repo.mindspore.cn/daily/', packaged_platforms=['chipA'])
+            with self.assertRaises(ValueError):
+                import_results([({**result, 'daily': release}, root)], root)
+            release['packaged_platforms'].append('chipB')
+            public = {**result, 'id': 'packaged', 'daily': release}
+            import_results([(public, root)], root)
+            catalog = read(root / 'catalog.json')
+            self.assertEqual(catalog['counts']['Matmul']['chipB']['records'], 1)
+            self.assertEqual(read(root / catalog['operators']['Matmul']['chipB'][0]), public)
+
+            catalog['scope'] = 'model-local'
+            write(root / 'catalog.json', catalog)
             for change in ({'operator': 'Hidden'}, {'cases': [{**case, 'id': 'unbound'}]}, {'daily': daily}):
                 with self.assertRaises(ValueError):
                     import_results([({**result, **change}, root)], root, history=True)
             import_results([(result, root)], root, history=True)
             catalog = read(root / 'catalog.json')
-            self.assertEqual(catalog['latest_daily'], daily)
-            self.assertEqual(catalog['counts']['Matmul']['chipB']['records'], 1)
-            self.assertEqual(read(root / catalog['operators']['Matmul']['chipB'][0]), result)
+            self.assertEqual(catalog['latest_daily']['commit'], release['commit'])
+            self.assertEqual(catalog['counts']['Matmul']['chipB']['records'], 2)
+            self.assertEqual(read(root / catalog['operators']['Matmul']['chipB'][-1]), result)
 
     def test_legacy_backfill_import_retry_and_reindex(self):
         with tempfile.TemporaryDirectory() as tmp:

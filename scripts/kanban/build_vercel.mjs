@@ -64,11 +64,12 @@ console.log(`Built ${results.length} benchmark results in ${output}`);
 async function copyOperators() {
   const operatorData = join(root, 'kanban', 'operator-data');
   const catalog = JSON.parse(await readFile(join(operatorData, 'catalog.json'), 'utf8'));
-  if (catalog.schema_version !== 1) throw new Error('Unsupported operator catalog');
+  if (catalog.schema_version !== 1 || catalog.scope !== 'model-daily') throw new Error('Expected a Daily operator catalog');
   const target = join(output, 'operator-data');
   await rm(target, {recursive: true, force: true});
   await mkdir(target, {recursive: true});
   const copied = new Set();
+  const measuredPlatforms = new Set();
   const redirects = [];
   const pagesCommit = process.env.CF_PAGES_COMMIT_SHA;
   if (pagesCommit && !/^[0-9a-f]{40}$/.test(pagesCommit)) throw new Error('Invalid Pages build commit');
@@ -96,7 +97,20 @@ async function copyOperators() {
             path !== `runs/${operator}/${platform}/${record.id}.json`) {
           throw new Error(`Operator record does not match the catalog: ${path}`);
         }
+        const daily = record.daily;
+        if (!daily?.archive_url?.startsWith('https://repo.mindspore.cn/') ||
+            !/^[0-9a-f]{40}$/.test(daily.commit) || daily.commit !== record.commit ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(record.date) || daily.release_date !== record.date ||
+            !/^[0-9a-f]{64}$/.test(daily.archive_sha256) || !/^[0-9a-f]{64}$/.test(daily.run_sha256) ||
+            !Array.isArray(daily.packaged_platforms) || !daily.packaged_platforms.includes(platform) || !record.cases?.length) {
+          throw new Error(`Missing Daily package provenance: ${path}`);
+        }
+        measuredPlatforms.add(platform);
         for (const item of [...record.cases, ...(record.simulations ?? [])]) {
+          if (item.trace && (item.trace.platform !== platform || !/^[0-9a-f]{64}$/.test(item.omc_sha256) ||
+              item.trace.omc_sha256 !== item.omc_sha256)) {
+            throw new Error(`Trace does not match the Daily OMC: ${path} / ${item.id}`);
+          }
           for (const trace of [item.trace, item.trace?.lifecycle, item.trace?.instructions, item.trace?.vcd].filter(Boolean)) {
             if (!/^[0-9a-f]{64}$/.test(trace.sha256) ||
                 !(trace === item.trace?.vcd ? [`traces/${trace.sha256}.vcd.gz`] :
@@ -109,6 +123,10 @@ async function copyOperators() {
         await copyData(path);
       }
     }
+  }
+  const platforms = Object.keys(catalog.platforms);
+  if (platforms.length !== measuredPlatforms.size || platforms.some(p => !measuredPlatforms.has(p))) {
+    throw new Error('List only platforms with measured Daily operators');
   }
   await copyData('catalog.json');
   await copyData('models.json');

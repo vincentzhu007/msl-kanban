@@ -2,149 +2,72 @@
   "schema_version": 1,
   "scope": "model-daily",
   "platforms": {
-    "kirin9030": "Kirin 9030",
-    "kirin9050": "Kirin 9050"
+    "kirin9030": "Kirin 9030"
   },
   "operators": {
     "MsAddRmsNorm": {
       "kirin9030": [
-        "runs/MsAddRmsNorm/kirin9030/daily-20261206-474e8cc6-MsAddRmsNorm-kirin9030.json",
-        "runs/MsAddRmsNorm/kirin9030/model89-20261208-kirin9030-MsAddRmsNorm-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsAddRmsNorm/kirin9050/model89-20261208-kirin9050-MsAddRmsNorm-2026-12-08-14a57682.json"
+        "runs/MsAddRmsNorm/kirin9030/daily-20261206-474e8cc6-MsAddRmsNorm-kirin9030.json"
       ]
     },
     "MsAttention": {
       "kirin9030": [
-        "runs/MsAttention/kirin9030/daily-20261206-474e8cc6-MsAttention-kirin9030.json",
-        "runs/MsAttention/kirin9030/model89-20261208-kirin9030-MsAttention-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsAttention/kirin9050/model89-20261208-kirin9050-MsAttention-2026-12-08-14a57682.json"
+        "runs/MsAttention/kirin9030/daily-20261206-474e8cc6-MsAttention-kirin9030.json"
       ]
     },
     "MsCausalConv1d": {
       "kirin9030": [
-        "runs/MsCausalConv1d/kirin9030/daily-20261206-474e8cc6-MsCausalConv1d-kirin9030.json",
-        "runs/MsCausalConv1d/kirin9030/model89-20261208-kirin9030-MsCausalConv1d-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsCausalConv1d/kirin9050/model89-20261208-kirin9050-MsCausalConv1d-2026-12-08-14a57682.json"
+        "runs/MsCausalConv1d/kirin9030/daily-20261206-474e8cc6-MsCausalConv1d-kirin9030.json"
       ]
     },
     "MsGatedDeltaRule": {
       "kirin9030": [
-        "runs/MsGatedDeltaRule/kirin9030/daily-20261206-474e8cc6-MsGatedDeltaRule-kirin9030.json",
-        "runs/MsGatedDeltaRule/kirin9030/model89-20261208-kirin9030-MsGatedDeltaRule-2026-12-08-14a57682.json"
+        "runs/MsGatedDeltaRule/kirin9030/daily-20261206-474e8cc6-MsGatedDeltaRule-kirin9030.json"
       ]
     },
     "MsLMHeadS16S4": {
       "kirin9030": [
-        "runs/MsLMHeadS16S4/kirin9030/daily-20261206-474e8cc6-MsLMHeadS16S4-kirin9030.json",
-        "runs/MsLMHeadS16S4/kirin9030/model89-20261208-kirin9030-MsLMHeadS16S4-2026-12-08-14a57682.json"
+        "runs/MsLMHeadS16S4/kirin9030/daily-20261206-474e8cc6-MsLMHeadS16S4-kirin9030.json"
       ]
     },
     "MsMatmulS16S4": {
       "kirin9030": [
-        "runs/MsMatmulS16S4/kirin9030/daily-20261206-474e8cc6-MsMatmulS16S4-kirin9030.json",
-        "runs/MsMatmulS16S4/kirin9030/model89-20261208-kirin9030-MsMatmulS16S4-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsMatmulS16S4/kirin9050/model89-20261208-kirin9050-MsMatmulS16S4-2026-12-08-14a57682.json"
+        "runs/MsMatmulS16S4/kirin9030/daily-20261206-474e8cc6-MsMatmulS16S4-kirin9030.json"
       ]
     },
     "MsMatmulS8S4": {
       "kirin9030": [
-        "runs/MsMatmulS8S4/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S4-kirin9030.json",
-        "runs/MsMatmulS8S4/kirin9030/s8s4-9030-20261127-fc69f9b.json",
-        "runs/MsMatmulS8S4/kirin9030/s8s4-9030-20261130-393ff60.json",
-        "runs/MsMatmulS8S4/kirin9030/model89-20261208-kirin9030-MsMatmulS8S4-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsMatmulS8S4/kirin9050/s8s4-9050-20261127-fc69f9b.json",
-        "runs/MsMatmulS8S4/kirin9050/s8s4-9050-20261201-393ff60.json",
-        "runs/MsMatmulS8S4/kirin9050/model89-20261208-kirin9050-MsMatmulS8S4-2026-12-08-14a57682.json"
+        "runs/MsMatmulS8S4/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S4-kirin9030.json"
       ]
     },
     "MsMatmulS8S8": {
       "kirin9030": [
-        "runs/MsMatmulS8S8/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S8-kirin9030.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261116.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-prefetch-old.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-prefetch-new.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-boogu-old.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-boogu-new.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-cross-m-old.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261117-cross-m-new.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261119-m64-new.json",
-        "runs/MsMatmulS8S8/kirin9030/s8s8-9030-20261120-fixpipe.json",
-        "runs/MsMatmulS8S8/kirin9030/model89-20261208-kirin9030-MsMatmulS8S8-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsMatmulS8S8/kirin9050/s8s8-9050-20261123-l510.json",
-        "runs/MsMatmulS8S8/kirin9050/s8s8-9050-20261124-pr109.json",
-        "runs/MsMatmulS8S8/kirin9050/s8s8-9050-20261125-pr109-host-route.json",
-        "runs/MsMatmulS8S8/kirin9050/model89-20261208-kirin9050-MsMatmulS8S8-2026-12-08-14a57682.json"
+        "runs/MsMatmulS8S8/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S8-kirin9030.json"
       ]
     },
     "MsRmsNorm": {
       "kirin9030": [
-        "runs/MsRmsNorm/kirin9030/daily-20261206-474e8cc6-MsRmsNorm-kirin9030.json",
-        "runs/MsRmsNorm/kirin9030/model89-20261208-kirin9030-MsRmsNorm-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsRmsNorm/kirin9050/model89-20261208-kirin9050-MsRmsNorm-2026-12-08-14a57682.json"
+        "runs/MsRmsNorm/kirin9030/daily-20261206-474e8cc6-MsRmsNorm-kirin9030.json"
       ]
     },
     "MsStaticQuant": {
       "kirin9030": [
-        "runs/MsStaticQuant/kirin9030/daily-20261206-474e8cc6-MsStaticQuant-kirin9030.json",
-        "runs/MsStaticQuant/kirin9030/model89-20261208-kirin9030-MsStaticQuant-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsStaticQuant/kirin9050/model89-20261208-kirin9050-MsStaticQuant-2026-12-08-14a57682.json"
+        "runs/MsStaticQuant/kirin9030/daily-20261206-474e8cc6-MsStaticQuant-kirin9030.json"
       ]
     },
     "MsSwiGlu": {
       "kirin9030": [
-        "runs/MsSwiGlu/kirin9030/daily-20261206-474e8cc6-MsSwiGlu-kirin9030.json",
-        "runs/MsSwiGlu/kirin9030/model89-20261208-kirin9030-MsSwiGlu-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsSwiGlu/kirin9050/model89-20261208-kirin9050-MsSwiGlu-2026-12-08-14a57682.json"
+        "runs/MsSwiGlu/kirin9030/daily-20261206-474e8cc6-MsSwiGlu-kirin9030.json"
       ]
     },
     "MsTopK": {
       "kirin9030": [
-        "runs/MsTopK/kirin9030/daily-20261206-474e8cc6-MsTopK-kirin9030.json",
-        "runs/MsTopK/kirin9030/model89-20261208-kirin9030-MsTopK-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsTopK/kirin9050/model89-20261208-kirin9050-MsTopK-2026-12-08-14a57682.json"
+        "runs/MsTopK/kirin9030/daily-20261206-474e8cc6-MsTopK-kirin9030.json"
       ]
     },
     "MsTransRopeScatterNDUpdate": {
       "kirin9030": [
-        "runs/MsTransRopeScatterNDUpdate/kirin9030/daily-20261206-474e8cc6-MsTransRopeScatterNDUpdate-kirin9030.json",
-        "runs/MsTransRopeScatterNDUpdate/kirin9030/model89-20261208-kirin9030-MsTransRopeScatterNDUpdate-2026-12-08-14a57682.json"
-      ],
-      "kirin9050": [
-        "runs/MsTransRopeScatterNDUpdate/kirin9050/model89-20261208-kirin9050-MsTransRopeScatterNDUpdate-2026-12-08-14a57682.json"
-      ]
-    },
-    "MsMatmulS8S4K": {
-      "kirin9050": [
-        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-03-s4k-g128.json",
-        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-08-s4k-g128.json",
-        "runs/MsMatmulS8S4K/kirin9050/lowbit-2026-12-10-s4k-g128.json"
-      ]
-    },
-    "MsMatmulS8S2K": {
-      "kirin9050": [
-        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-03-s2k-g128.json",
-        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-08-s2k-g128.json",
-        "runs/MsMatmulS8S2K/kirin9050/lowbit-2026-12-10-s2k-g128.json"
+        "runs/MsTransRopeScatterNDUpdate/kirin9030/daily-20261206-474e8cc6-MsTransRopeScatterNDUpdate-kirin9030.json"
       ]
     }
   },
@@ -160,19 +83,11 @@
       "kirin9030",
       "kirinx90"
     ],
-    "platform_status": {
-      "kirin9050": "该 Daily 未提供 Kirin 9050 算子包"
-    }
+    "platform_status": {}
   },
   "counts": {
     "MsAddRmsNorm": {
       "kirin9030": {
-        "specs": 2,
-        "records": 4,
-        "rounds": 4,
-        "samples": 40
-      },
-      "kirin9050": {
         "specs": 2,
         "records": 2,
         "rounds": 2,
@@ -182,12 +97,6 @@
     "MsAttention": {
       "kirin9030": {
         "specs": 4,
-        "records": 8,
-        "rounds": 8,
-        "samples": 80
-      },
-      "kirin9050": {
-        "specs": 4,
         "records": 4,
         "rounds": 4,
         "samples": 40
@@ -195,12 +104,6 @@
     },
     "MsCausalConv1d": {
       "kirin9030": {
-        "specs": 3,
-        "records": 6,
-        "rounds": 6,
-        "samples": 60
-      },
-      "kirin9050": {
         "specs": 3,
         "records": 3,
         "rounds": 3,
@@ -210,69 +113,45 @@
     "MsGatedDeltaRule": {
       "kirin9030": {
         "specs": 3,
-        "records": 6,
-        "rounds": 6,
-        "samples": 60
+        "records": 3,
+        "rounds": 3,
+        "samples": 30
       }
     },
     "MsLMHeadS16S4": {
       "kirin9030": {
         "specs": 1,
-        "records": 2,
-        "rounds": 2,
-        "samples": 20
+        "records": 1,
+        "rounds": 1,
+        "samples": 10
       }
     },
     "MsMatmulS16S4": {
       "kirin9030": {
         "specs": 10,
-        "records": 20,
-        "rounds": 20,
-        "samples": 200
-      },
-      "kirin9050": {
-        "specs": 9,
-        "records": 9,
-        "rounds": 9,
-        "samples": 90
+        "records": 10,
+        "rounds": 10,
+        "samples": 100
       }
     },
     "MsMatmulS8S4": {
       "kirin9030": {
         "specs": 5,
-        "records": 20,
-        "rounds": 49,
-        "samples": 685
-      },
-      "kirin9050": {
-        "specs": 5,
-        "records": 15,
-        "rounds": 35,
-        "samples": 500
+        "records": 5,
+        "rounds": 5,
+        "samples": 50
       }
     },
     "MsMatmulS8S8": {
       "kirin9030": {
         "specs": 5,
-        "records": 45,
-        "rounds": 120,
-        "samples": 970
-      },
-      "kirin9050": {
-        "specs": 5,
-        "records": 18,
-        "rounds": 38,
-        "samples": 365
+        "records": 5,
+        "rounds": 5,
+        "samples": 50
       }
     },
     "MsRmsNorm": {
       "kirin9030": {
-        "specs": 6,
-        "records": 12,
-        "rounds": 12,
-        "samples": 120
-      },
-      "kirin9050": {
         "specs": 6,
         "records": 6,
         "rounds": 6,
@@ -282,12 +161,6 @@
     "MsStaticQuant": {
       "kirin9030": {
         "specs": 1,
-        "records": 2,
-        "rounds": 2,
-        "samples": 20
-      },
-      "kirin9050": {
-        "specs": 1,
         "records": 1,
         "rounds": 1,
         "samples": 10
@@ -295,12 +168,6 @@
     },
     "MsSwiGlu": {
       "kirin9030": {
-        "specs": 2,
-        "records": 4,
-        "rounds": 4,
-        "samples": 40
-      },
-      "kirin9050": {
         "specs": 2,
         "records": 2,
         "rounds": 2,
@@ -310,12 +177,6 @@
     "MsTopK": {
       "kirin9030": {
         "specs": 2,
-        "records": 4,
-        "rounds": 4,
-        "samples": 40
-      },
-      "kirin9050": {
-        "specs": 2,
         "records": 2,
         "rounds": 2,
         "samples": 20
@@ -324,31 +185,9 @@
     "MsTransRopeScatterNDUpdate": {
       "kirin9030": {
         "specs": 3,
-        "records": 6,
-        "rounds": 6,
-        "samples": 60
-      },
-      "kirin9050": {
-        "specs": 3,
         "records": 3,
         "rounds": 3,
         "samples": 30
-      }
-    },
-    "MsMatmulS8S4K": {
-      "kirin9050": {
-        "specs": 23,
-        "records": 27,
-        "rounds": 35,
-        "samples": 1050
-      }
-    },
-    "MsMatmulS8S2K": {
-      "kirin9050": {
-        "specs": 23,
-        "records": 27,
-        "rounds": 35,
-        "samples": 1050
       }
     }
   }

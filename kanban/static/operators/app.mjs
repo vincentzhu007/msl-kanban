@@ -284,7 +284,8 @@ function render() {
   const metric = $('metric').value;
   points = metric ? samplePoints(stateItems, axis, Number(metric)) : [];
   $('trend-note').textContent = {
-    day: 'Daily 按发布日、源码实测按归档日排列。同一天显示最后导入的有效实测。',
+    day: catalog.scope === 'model-daily' ? '按 Daily 发布日排列。同一天显示最后导入的有效实测。' :
+      'Daily 按发布日、源码实测按归档日排列。同一天显示最后导入的有效实测。',
     version: '每个版本显示最近一次归档的实测。',
     run: '按采样时间显示每次热运行。'
   }[axis];

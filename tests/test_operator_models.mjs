@@ -7,7 +7,7 @@ const directory = new URL('../kanban/operator-data/', import.meta.url);
 const read = path => JSON.parse(readFileSync(new URL(path, directory), 'utf8'));
 
 test('each mapped operator case exists on its declared platform', () => {
-  const {operators, latest_daily: daily, scope} = read('catalog.json');
+  const {operators, scope} = read('catalog.json');
   const mapped = new Set();
   const recorded = new Set();
   for (const [operator, platforms] of Object.entries(operators)) {
@@ -26,7 +26,6 @@ test('each mapped operator case exists on its declared platform', () => {
           for (const id of ids) {
             const key = JSON.stringify([operator, platform, id]);
             mapped.add(key);
-            if (daily?.platform_status?.[platform]) continue;
             assert.ok(recorded.has(key),
               `${model.name} / ${step.id}: missing ${platform} / ${operator} / ${id}`);
           }

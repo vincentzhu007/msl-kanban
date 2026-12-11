@@ -150,9 +150,10 @@ def import_results(inputs, destination, *, history=False):
     additions = []
     attachments = {}
     changed = set()
-    model_board = catalog.get('scope') == 'model-daily'
+    scope = catalog.get('scope')
+    model_board = scope in ('model-daily', 'model-local')
     if history:
-        require(model_board, '历史模型数据应导入模型看板')
+        require(scope == 'model-local', '源码实测只能导入独立的本地模型看板')
     if model_board:
         model_cases = {(op['operator'], platform, case_id)
                        for model in read(destination / 'models.json')['models']
@@ -168,7 +169,8 @@ def import_results(inputs, destination, *, history=False):
                     '历史补录仅接受已展示算子的源码实测')
         elif model_board:
             daily = result.get('daily', {})
-            require(daily.get('release_date') == result['date'] and daily.get('commit') == result.get('commit')
+            require(daily.get('release_date') == result['date'] and re.fullmatch(r'[0-9a-f]{40}', daily.get('commit', ''))
+                    and daily['commit'] == result.get('commit')
                     and re.fullmatch(r'[0-9a-f]{64}', daily.get('run_sha256', ''))
                     and re.fullmatch(r'[0-9a-f]{64}', daily.get('archive_sha256', ''))
                     and daily.get('archive_url', '').startswith('https://repo.mindspore.cn/'),
@@ -176,6 +178,12 @@ def import_results(inputs, destination, *, history=False):
             platforms = daily.get('packaged_platforms')
             require(isinstance(platforms, list) and result['platform'] in platforms,
                     '被测平台未出现在 Daily 算子包的平台清单中')
+            for item in [*result['cases'], *result.get('simulations', [])]:
+                if trace := item.get('trace'):
+                    require(trace['platform'] == result['platform']
+                            and re.fullmatch(r'[0-9a-f]{64}', item.get('omc_sha256', ''))
+                            and trace.get('omc_sha256') == item['omc_sha256'],
+                            '流水须使用该平台和规格的 Daily OMC')
             latest = catalog.get('latest_daily', {})
             if not latest or (daily['release_date'], daily['commit']) > (latest['release_date'], latest['commit']):
                 catalog['latest_daily'] = {**daily, 'platform_status': {
