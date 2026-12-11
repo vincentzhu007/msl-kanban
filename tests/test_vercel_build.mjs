@@ -58,5 +58,19 @@ test('clean Vercel build includes every local JavaScript module dependency', () 
     assert.match(index, /性能结果在页面可见时每 15 分钟检查更新/);
     assert.match(detail, /页面可见时每 15 分钟检查更新/);
     assert.doesNotMatch(detail, /写入服务器数据目录/);
+    // A manually edited public index must pass the same provenance checks as imported measurements.
+    const catalog = JSON.parse(read('operator-data/catalog.json'));
+    const [relative] = Object.values(Object.values(catalog.operators)[0])[0];
+    const record = JSON.parse(read('operator-data/' + relative));
+    const recordPath = join(dir, 'kanban/operator-data', relative);
+    function rejectsRecord(changed, expected) {
+      writeFileSync(recordPath, JSON.stringify(changed));
+      assert.throws(() => execFileSync(process.execPath, ['scripts/kanban/build_vercel.mjs'], {cwd: dir, stdio: 'pipe'}),
+        error => expected.test(error.stderr.toString()));
+    }
+    rejectsRecord({...record, daily: undefined}, /Missing Daily package provenance/);
+    rejectsRecord({...record, daily: {...record.daily, packaged_platforms: []}}, /Missing Daily package provenance/);
+    const detached = {...record.cases[0], trace: {...record.cases[0].trace, omc_sha256: '0'.repeat(64)}};
+    rejectsRecord({...record, cases: [detached]}, /Trace does not match the Daily OMC/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
