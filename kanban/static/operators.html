@@ -70,7 +70,11 @@
     </div>
     <div class="operator-controls">
       <label>日期<select id="date"><option value="">全部日期</option></select></label>
-      <label>耗时指标<select id="metric"><option value="1">NPU 算子耗时</option><option value="2">RunSync 墙钟耗时</option></select></label>
+      <label>性能指标<select id="metric">
+        <option value="1">NPU 算子耗时</option>
+        <option value="2">RunSync 墙钟耗时</option>
+        <option value="bandwidth" hidden>有效带宽利用率</option>
+      </select></label>
       <label>纵轴<select id="y-scale"><option value="auto">自动</option><option value="linear">线性</option><option value="log">对数</option></select></label>
     </div>
     <p id="trend-note" class="note"></p>
@@ -90,7 +94,7 @@
     <details class="operator-samples">
       <summary>查看逐次实测 <span id="sample-count"></span></summary>
       <div class="tablewrap"><table>
-        <thead><tr><th>轮次</th><th>采样时间</th><th>NPU（µs）</th><th>RunSync（µs）</th></tr></thead>
+        <thead><tr><th>轮次</th><th>采样时间</th><th>NPU（µs）</th><th>RunSync（µs）</th><th id="sample-bandwidth" hidden>有效带宽利用率</th></tr></thead>
         <tbody id="samples"></tbody>
       </table></div>
     </details>
@@ -115,6 +119,114 @@
   </section>
   <footer>MindSpore Lite Kanban · 页面可见时每 15 分钟检查性能数据更新</footer>
 </main>
+<dialog class="op-dialog" id="bandwidth-dialog" aria-labelledby="bandwidth-title">
+  <div class="op-picker-header">
+    <h2 id="bandwidth-title">有效带宽利用率</h2>
+    <button type="button" class="op-close" id="bandwidth-close" aria-label="关闭">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+    </button>
+  </div>
+  <div class="bw-content">
+    <p id="bw-case"></p>
+    <div class="bw-comparison">
+      <div><span>有效带宽</span><b id="bw-effective"></b></div>
+      <div class="bw-meter" aria-hidden="true"><span id="bw-fill"></span></div>
+      <div><span>平台参考带宽</span><b id="bw-reference"></b></div>
+      <div class="bw-meter" aria-hidden="true"><span id="bw-full"></span></div>
+      <div class="bw-result"><span>有效带宽 ÷ 平台参考带宽 × 100%</span><strong id="bw-percent"></strong></div>
+    </div>
+    <h3>有效带宽怎么算</h3>
+    <figure class="bw-chip" aria-label="AI Core 典型数据通路">
+      <svg class="bw-flow" viewBox="0 0 580 174" role="img" aria-labelledby="bw-flow-title bw-flow-desc">
+        <title id="bw-flow-title">AI Core 典型数据通路</title>
+        <desc id="bw-flow-desc">绿色 MTE2 从 GM 读取到 L1 或 UB，蓝色 MTE3 从 UB 写回 GM。片内 MTE1 从 L1 搬到 L0A 和 L0B，CUBE 输出到 L0C，FIXP 从 L0C 搬到 UB。Vector 与 UB 双向交换数据。</desc>
+        <defs>
+          <marker id="bw-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5"
+                  orient="auto-start-reverse">
+            <path d="M0 0 8 4 0 8Z"/>
+          </marker>
+        </defs>
+        <rect x="160" y="10" width="419" height="163" rx="10" fill="#f5f6f7" stroke="#d4d8dc"/>
+        <text class="bw-chip-label" x="224" y="11">AI Core</text>
+        <g class="bw-gm">
+          <rect x="1" y="24" width="73" height="130" rx="9" fill="#f3f8fa" stroke="#b3cbd3"/>
+          <g transform="translate(22 48)" fill="none" stroke="currentColor" stroke-width="1.6">
+            <ellipse cx="16" cy="7" rx="12" ry="4"/>
+            <path d="M4 7v18a12 4 0 0 0 24 0V7M4 13a12 4 0 0 0 24 0M4 19a12 4 0 0 0 24 0"/>
+          </g>
+          <text x="38" y="95">GM</text>
+          <text x="38" y="121">全局内存</text>
+        </g>
+        <g class="bw-nodes">
+          <rect x="213" y="31" width="64"/><text x="245" y="47">L1</text>
+          <rect x="390" y="18" width="62"/><text x="421" y="34">L0A</text>
+          <rect x="390" y="62" width="62"/><text x="421" y="78">L0B</text>
+          <rect x="492" y="87" width="72"/><text x="528" y="103">L0C</text>
+          <rect x="174" y="123" width="184"/><text x="266" y="139">UB</text>
+          <rect class="bw-compute" x="487" y="40" width="82"/><text x="528" y="56">CUBE</text>
+          <rect class="bw-compute" x="272" y="69" width="86"/><text x="315" y="85">Vector</text>
+        </g>
+        <g class="bw-wires">
+          <path d="M277 47H370V34H388"/><path d="M370 47V78H388"/>
+          <path d="M452 34H469V56H485"/><path d="M452 78H469V56" marker-end="none"/>
+          <path d="M528 72V85"/><path d="M528 119V139H360"/>
+          <path d="M315 103V121" marker-start="url(#bw-arrow)"/>
+        </g>
+        <g class="bw-wire-labels">
+          <text x="323" y="30">MTE1</text>
+          <text x="430" y="122">FIXP</text>
+        </g>
+        <g class="bw-in">
+          <path d="M75 47H204M186 47V113"/>
+          <circle cx="186" cy="47" r="3.5"/>
+          <polygon points="202,41 213,47 202,53"/>
+          <polygon points="180,112 186,123 192,112"/>
+          <text x="117" y="29">MTE2</text>
+          <text x="117" y="64">读取</text>
+        </g>
+        <g class="bw-out">
+          <path d="M174 139H83"/>
+          <polygon points="85,133 74,139 85,145"/>
+          <text x="117" y="121">MTE3</text>
+          <text x="117" y="156">写回</text>
+        </g>
+      </svg>
+      <figcaption>只计 GM 必要读写，灰色片内通路和重复搬运不计入。</figcaption>
+    </figure>
+    <div class="bw-dimensions" id="bw-dimensions"></div>
+    <p class="bw-accounting" id="bw-accounting"></p>
+    <dl class="bw-values">
+      <div class="bw-in">
+        <dt>必要读取</dt>
+        <dd id="bw-read-formula"></dd>
+        <dd id="bw-read"></dd>
+      </div>
+      <div class="bw-out">
+        <dt>必要写入</dt>
+        <dd id="bw-write-formula"></dd>
+        <dd id="bw-write"></dd>
+      </div>
+      <div>
+        <dt id="bw-timing-label">NPU 耗时</dt>
+        <dd id="bw-timing"></dd>
+        <dd id="bw-time-converted"></dd>
+      </div>
+    </dl>
+    <div class="bw-equation">
+      有效带宽 =（必要读取 + 必要写入）÷ NPU 耗时
+      <p id="bw-formula"><span id="bw-division"></span> <span id="bw-rate"></span></p>
+    </div>
+    <details id="bw-tensors">
+      <summary>逐项读写明细</summary>
+      <table aria-label="计入有效带宽的张量">
+        <thead><tr><th>张量</th><th>类型</th><th>有效形状</th><th>数据量</th></tr></thead>
+        <tbody id="bw-tensor-rows"></tbody>
+      </table>
+    </details>
+    <h3>平台参考带宽</h3>
+    <p id="bw-source"></p>
+  </div>
+</dialog>
 <dialog class="op-dialog" id="operator-picker" aria-labelledby="operator-picker-title">
   <div class="op-picker-shell">
     <div class="op-picker-header">

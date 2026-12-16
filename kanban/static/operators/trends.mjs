@@ -1,3 +1,5 @@
+import {bandwidth, bandwidthProfile} from './bandwidth.mjs';
+
 export function versionKey(record) {
   return record.commit ?? record.source_sha256;
 }
@@ -19,23 +21,33 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-export function measurement(item, column) {
-  const rounds = item.case.runs;
-  const samples = rounds.map(run => run.hot.map(sample => sample[column]));
-  return median(item.record.statistic === 'hot-samples-median' ? samples.flat() : samples.map(median));
+function metricValue(item, metric, value) {
+  if (metric === 'bandwidth') return bandwidth(bandwidthProfile(item), value)?.percent ?? null;
+  return value;
 }
 
-export function samplePoints(items, axis, column) {
+export function measurement(item, metric) {
+  const column = metric === 'bandwidth' ? 1 : metric;
+  const rounds = item.case.runs;
+  const samples = rounds.map(run => run.hot.map(sample => sample[column]));
+  const value = median(item.record.statistic === 'hot-samples-median' ? samples.flat() : samples.map(median));
+  return metricValue(item, metric, value);
+}
+
+export function samplePoints(items, axis, metric) {
   if (axis === 'run') {
+    const column = metric === 'bandwidth' ? 1 : metric;
     return items.flatMap(item => item.case.runs.flatMap(run => run.hot.map((sample, index) => ({
-      value: sample[column], item, run, sample, index
+      value: metricValue(item, metric, sample[column]), item, run, sample, index
     })))).filter(point => Number.isFinite(point.value)).sort((a, b) => (
-      a.item.record.date.localeCompare(b.item.record.date) || a.sample[0].localeCompare(b.sample[0])
+      a.item.record.date.localeCompare(b.item.record.date) ||
+      (a.item.record.measured_date ?? a.item.record.date).localeCompare(b.item.record.measured_date ?? b.item.record.date) ||
+      a.sample[0].localeCompare(b.sample[0])
     ));
   }
   const latest = new Map();
   for (const item of items) {
-    const value = measurement(item, column);
+    const value = measurement(item, metric);
     if (value === null) continue;
     const key = axis === 'day' ? item.record.date : versionKey(item.record);
     latest.set(key, {value, item});

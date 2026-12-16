@@ -5,6 +5,7 @@ import {scaleTicks} from './chart-axis.mjs';
 import {renderModelView, selectModelStep} from './model-view.mjs';
 import {createTraceViewer} from './perfetto.mjs';
 import {createOperatorPicker} from './operator-picker.mjs';
+import {bandwidth, bandwidthBreakdown, bandwidthProfile, sizeLabel} from './bandwidth.mjs';
 import {countLabel, filterOperators, platformCounts} from './directory.mjs';
 
 const $ = id => document.getElementById(id);
@@ -12,6 +13,9 @@ const escape = value => String(value ?? '—').replace(/[&<>"']/g,
   character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character]);
 const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: 3}) : '—';
 const latency = value => Number.isFinite(value) ? number(value) + ' µs' : '—';
+const rate = value => value.toFixed(2) + ' GB/s';
+const percent = value => Number.isFinite(value) ? value.toFixed(2) + '%' : '—';
+const pointLabel = value => $('metric').value === 'bandwidth' ? percent(value) : latency(value);
 const source = '/operator-data/';
 const query = new URLSearchParams(location.search);
 const initial = Object.fromEntries(query);
@@ -33,8 +37,9 @@ let drawnWidth = 0;
 let catalog;
 let operatorItems = [];
 let request = 0;
-let axis = 'day';
-let preferredMetric = $('metric').value;
+let axis = ['version', 'run'].includes(initial.axis) ? initial.axis : 'day';
+let preferredMetric = initial.metric || $('metric').value;
+for (const button of $('axes').children) button.setAttribute('aria-pressed', button.dataset.axis === axis);
 let selectedItem;
 let selectedPoint;
 let points = [];
@@ -77,6 +82,10 @@ function selection() {
 function updateQuery() {
   const current = new URL(location.href);
   const wanted = selection();
+  if (axis === 'day') current.searchParams.delete('axis');
+  else current.searchParams.set('axis', axis);
+  if ($('metric').value && $('metric').value !== '1') current.searchParams.set('metric', $('metric').value);
+  else current.searchParams.delete('metric');
   for (const key of ['view', 'model', 'step', 'operator', 'platform', 'group', 'case', 'date', 'run']) {
     const value = wanted[key === 'run' ? 'record' : key];
     if (value) current.searchParams.set(key, value);
@@ -260,9 +269,8 @@ function selectDate(recordId) {
   const metric = $('metric');
   const choices = [...metric.options];
   for (const option of choices) {
-    const column = Number(option.value);
-    option.disabled = !stateItems.some(({case: item}) =>
-      item.runs.some(run => run.hot.some(sample => Number.isFinite(sample[column]))));
+    option.disabled = !stateItems.some(item => Number.isFinite(measurement(item, option.value)));
+    if (option.value === 'bandwidth') option.hidden = option.disabled;
   }
   const available = choices.filter(option => !option.disabled);
   metric.disabled = !available.length;
@@ -282,7 +290,9 @@ function render() {
   const operatorName = view === 'model' ? modelCase.operator : $('operator').value;
   $('trend-context').textContent = operatorName + ' · ' + selectedItem.case.label + ' · ' + catalog.platforms[$('platform').value];
   const metric = $('metric').value;
-  points = metric ? samplePoints(stateItems, axis, Number(metric)) : [];
+  points = metric ? samplePoints(stateItems, axis, metric) : [];
+  $('trend-heading').textContent = metric === 'bandwidth' ? '有效带宽利用率趋势' : '耗时趋势';
+  chart.setAttribute('aria-label', ($('metric').selectedOptions[0]?.textContent ?? '性能') + '折线图');
   $('trend-note').textContent = {
     day: catalog.scope === 'model-daily' ? '按 Daily 发布日排列。同一天显示最后导入的有效实测。' :
       'Daily 按发布日、源码实测按归档日排列。同一天显示最后导入的有效实测。',
@@ -290,7 +300,9 @@ function render() {
     run: '按采样时间显示每次热运行。'
   }[axis];
   options($('record'), [...stateItems].reverse().map(({record}) => [
-    record.id, record.date + ' · ' + (record.daily ? 'Daily' : '源码实测') + ' · ' + versionLabel(record) + ' · ' + record.id
+    record.id, record.daily && record.measured_date
+      ? `${record.measured_date} 实测 · Daily ${versionLabel(record)}`
+      : record.date + ' · ' + (record.daily ? 'Daily' : '源码实测') + ' · ' + versionLabel(record) + ' · ' + record.id
   ]), selectedItem.record.id);
   drawChart();
   renderDetail();
@@ -310,20 +322,23 @@ function drawChart() {
   chartText.font = '12px ' + getComputedStyle(chart).fontFamily;
   const textWidth = text => chartText.measureText(text).width;
   const scale = scaleTicks(points.map(point => point.value), $('y-scale').value);
+  const unit = $('metric').value === 'bandwidth' ? '%' : 'µs';
   const scaleLabel = scale.kind === 'log' ? '对数刻度' : '线性刻度';
-  const left = Math.max(32, ...scale.ticks.map(tick => Math.ceil(textWidth(tick.label)) + 12));
+  const tickLabel = label => unit === '%' ? label + '%' : label;
+  const left = Math.max(32, ...scale.ticks.map(tick => Math.ceil(textWidth(tickLabel(tick.label))) + 12));
   const right = width - 12, top = 27, bottom = height - (axis === 'day' ? 32 : 49);
   const y = value => bottom - (bottom - top) * scale.position(value);
   const grid = scale.ticks.map(({value, label}) => {
     const row = y(value);
     return `<line x1="${left}" x2="${right}" y1="${row}" y2="${row}" stroke="#e1eaee"/>
-      <text class="y-tick" x="${left - 8}" y="${row + 4}" text-anchor="end">${escape(label)}</text>`;
+      <text class="y-tick" x="${left - 8}" y="${row + 4}" text-anchor="end">${escape(tickLabel(label))}</text>`;
   }).join('');
   const labels = points.map((point, index) => {
     const record = point.item.record;
     if (axis === 'day') return [record.date];
     const version = versionLabel(record);
-    return [axis === 'run' ? '#' + (index + 1) + ' · ' + version : version, record.date];
+    if (axis === 'run') return ['#' + (index + 1) + ' · ' + version, record.measured_date ?? record.date];
+    return [version, record.date];
   });
   const labelWidths = labels.map(lines => Math.ceil(Math.max(...lines.map(textWidth))));
   const visible = horizontalLabels(labelWidths, left, right, width);
@@ -335,10 +350,11 @@ function drawChart() {
     const active = selectedPoint ? selectedPoint === point : point.item === selectedItem;
     const cx = pointX(index, points.length, left, right), cy = y(point.value);
     const title = [record.date, versionLabel(record), point.run && ('第 ' + point.run.round + ' 轮 · 热样本 ' + (point.index + 1)),
-      latency(point.value), record.device].filter(Boolean).join(' · ');
+      pointLabel(point.value), record.device].filter(Boolean).join(' · ');
     return `<g role="button" tabindex="0" class="operator-point" data-index="${index}" aria-label="${escape(title)}">
       <circle cx="${cx}" cy="${cy}" r="13" fill="transparent"/>
       <circle cx="${cx}" cy="${cy}" r="${active ? 6 : 3.5}" fill="${active ? '#168b80' : 'currentColor'}"/>
+      ${points.length === 1 ? `<text x="${cx}" y="${cy - 12}" text-anchor="middle" font-weight="600">${pointLabel(point.value)}</text>` : ''}
       </g>`;
   }).join('');
   const segments = [];
@@ -352,17 +368,68 @@ function drawChart() {
   const paths = segments.filter(segment => segment.length > 1).map(segment =>
     `<polyline fill="none" stroke="currentColor" stroke-width="2.5" points="${segment.join(' ')}"/>`
   ).join('');
-  chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" data-scale="${scale.kind}" aria-label="耗时（微秒），${scaleLabel}">
-    ${grid}<text x="${left}" y="14">µs · ${scaleLabel}</text>${paths}${marks}${axisLabels}</svg>`;
+  chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" data-scale="${scale.kind}" aria-label="${unit}，${scaleLabel}">
+    ${grid}<text x="${left}" y="14">${unit === '%' ? '利用率' : unit} · ${scaleLabel}</text>${paths}${marks}${axisLabels}</svg>`;
+}
+
+function renderTraffic(profile) {
+  $('bw-tensors').open = false;
+  const rows = $('bw-tensor-rows');
+  rows.replaceChildren();
+  for (const [label, tensors, color] of [['读', profile.reads, 'bw-in'], ['写', profile.writes, 'bw-out']]) {
+    for (const tensor of tensors) {
+      const row = rows.insertRow();
+      const name = row.insertCell();
+      name.className = color;
+      name.textContent = label + ' · ' + tensor.name;
+      row.insertCell().textContent = tensor.type;
+      row.insertCell().textContent = tensor.shape.join(' × ');
+      row.insertCell().textContent = sizeLabel(tensor.bytes);
+    }
+  }
+}
+
+function showBandwidth(profile, stats, sdkUs, sample) {
+  const {record, case: item} = selectedItem;
+  $('bw-case').textContent = [record.operator, item.label].join(' · ');
+  $('bw-effective').textContent = rate(stats.effective);
+  $('bw-reference').textContent = profile.reference + ' GB/s';
+  $('bw-percent').textContent = percent(stats.percent);
+  const max = Math.max(stats.effective, profile.reference);
+  $('bw-fill').style.width = 100 * stats.effective / max + '%';
+  $('bw-full').style.width = 100 * profile.reference / max + '%';
+  $('bw-dimensions').replaceChildren(...Object.entries(profile.dimensions).map(([name, value]) => {
+    const label = document.createElement('span');
+    label.textContent = name + ' = ' + value;
+    return label;
+  }));
+  const amounts = bandwidthBreakdown(profile, sdkUs);
+  $('bw-accounting').textContent = profile.accounting;
+  $('bw-read-formula').textContent = profile.readFormula;
+  $('bw-write-formula').textContent = profile.writeFormula;
+  $('bw-read').textContent = amounts.read;
+  $('bw-write').textContent = amounts.write;
+  renderTraffic(profile);
+  $('bw-timing-label').textContent = sample ? '所选样本 NPU 耗时' : 'NPU 耗时中位数';
+  $('bw-timing').textContent = latency(sdkUs);
+  $('bw-time-converted').textContent = amounts.time;
+  $('bw-division').textContent = amounts.total + ' ÷ ' + amounts.time;
+  $('bw-rate').textContent = '≈ ' + rate(stats.effective);
+  $('bw-source').textContent = `${catalog.platforms[record.platform]} 各规格统一以 ${profile.reference} GB/s 为 100%，不随读写比例变化。利用率按必要读写量估算，无法直接反映总线忙碌时间。`;
+  $('bandwidth-dialog').showModal();
+  $('bandwidth-dialog').scrollTop = 0;
 }
 
 function renderDetail() {
   const {record, case: item} = selectedItem;
   const sample = selectedPoint?.sample;
   const summary = sample ? '选中热样本' : '本次中位数';
+  const sdkUs = sample ? sample[1] : measurement(selectedItem, 1);
+  const profile = bandwidthProfile(selectedItem);
+  const stats = bandwidth(profile, sdkUs);
   $('detail-heading').textContent = record.date + ' · ' + versionLabel(record) + ' · ' + item.label;
   const tiles = [
-    ['NPU 算子耗时', latency(sample ? sample[1] : measurement(selectedItem, 1)), summary],
+    ['NPU 算子耗时', latency(sdkUs), summary],
     ['RunSync 墙钟耗时', latency(sample ? sample[2] : measurement(selectedItem, 2)), summary],
     ['CAModel', item.trace ? number(item.trace.cycles) : '—',
       item.trace ? (item.trace.scope === 'full' ? '完整仿真 · cycles' : '起始窗口 · cycles') : '暂无同规格流水']
@@ -371,6 +438,20 @@ function renderDetail() {
     `<div class="card"><div class="label">${escape(name)}</div><div class="value">${escape(value)}</div>
     <div class="sub">${escape(sub)}</div></div>`
   )).join('');
+  $('timing').classList.toggle('has-bandwidth', !!stats);
+  if (stats) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card bw-card';
+    card.setAttribute('aria-haspopup', 'dialog');
+    card.setAttribute('aria-controls', 'bandwidth-dialog');
+    card.innerHTML = `<span class="label">有效带宽利用率
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8v.5"/></svg></span>
+      <span class="value">${percent(stats.percent)}</span>
+      <span class="sub">有效 ${stats.effective.toFixed(2)} / 参考 ${profile.reference} GB/s</span>`;
+    card.onclick = () => showBandwidth(profile, stats, sdkUs, sample);
+    $('timing').firstElementChild.after(card);
+  }
   const accuracy = item.accuracy;
   let check = '暂无校验摘要';
   if (accuracy) {
@@ -393,10 +474,12 @@ function renderDetail() {
   $('run-note').textContent = item.note ?? record.note ?? '';
   const count = item.runs.reduce((sum, run) => sum + run.hot.length, 0);
   $('sample-count').textContent = '（' + count + ' 个热样本）';
+  $('sample-bandwidth').hidden = !profile;
   $('samples').innerHTML = item.runs.flatMap(run => run.hot.map(row =>
     `<tr${row === sample ? ' aria-current="true"' : ''}>
       <td>第 ${escape(run.round)} 轮 · ${escape(run.warmup)} 次预热</td>
       <td>${escape(row[0])}</td><td>${number(row[1])}</td><td>${number(row[2])}</td>
+      ${profile ? '<td>' + percent(bandwidth(profile, row[1])?.percent) + '</td>' : ''}
     </tr>`)).join('');
   viewer.show(item.trace, catalog.platforms, item.label);
 }
@@ -423,7 +506,13 @@ function showPoint(marker) {
     return;
   }
   const run = point.run;
-  const lines = [record.date + ' · ' + versionLabel(record), latency(point.value)];
+  const lines = [record.date + ' · ' + versionLabel(record), pointLabel(point.value)];
+  if (record.measured_date && record.measured_date !== record.date) lines.push('实测于 ' + record.measured_date);
+  if ($('metric').value === 'bandwidth') {
+    const sdk = point.sample ? point.sample[1] : measurement(point.item, 1);
+    const profile = bandwidthProfile(point.item);
+    lines.push(rate(bandwidth(profile, sdk).effective) + ' / 参考 ' + profile.reference + ' GB/s', 'NPU ' + latency(sdk));
+  }
   if (run) lines.push(`第 ${run.round} 轮 · 第 ${point.index + 1} 个热样本 · ${point.sample[0]}`);
   tooltip.textContent = lines.join('\n');
   tooltip.hidden = false;
@@ -507,5 +596,13 @@ chart.onkeydown = event => {
   }
 };
 $('refresh').onclick = () => refresh();
-loadView(initial);
+$('bandwidth-close').onclick = () => $('bandwidth-dialog').close();
+$('bandwidth-dialog').onclick = event => {
+  if (event.target === event.currentTarget) event.currentTarget.close();
+};
+loadView(initial).then(() => {
+  if (location.hash === '#trend' || location.hash === '#detail') {
+    $(location.hash.slice(1)).scrollIntoView({block: 'start'});
+  }
+});
 bindAutoRefresh(refresh);
