@@ -2,6 +2,10 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
+#include <cerrno>
+#include <climits>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -26,12 +30,171 @@ long rss_kib() {
   fclose(f); return value;
 }
 bool read_u32(FILE *f, uint32_t *v) { return fread(v, 4, 1, f) == 1; }
+// Minimal JSON reader for the .msl manifest: objects, arrays, strings, numbers and literals.
+struct JsonCursor {
+  const char *p, *end;
+  int depth = 0;
+  void space() { while (p < end && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) ++p; }
+  bool eat(char c) { space(); if (p < end && *p == c) { ++p; return true; } return false; }
+  bool literal(const char *word) {
+    size_t n = strlen(word);
+    if (static_cast<size_t>(end - p) < n || memcmp(p, word, n)) return false;
+    p += n; return true;
+  }
+  // Reads a JSON string; escape decoding is not needed to compare keys.
+  bool string(std::string *out) {
+    if (!eat('"')) return false;
+    out->clear();
+    while (p < end && *p != '"') {
+      char c = *p++;
+      if (c != '\\') { *out += c; continue; }
+      if (p >= end) return false;
+      char e = *p++;
+      if (e == 'u') {
+        for (int i = 0; i < 4; ++i) { if (p >= end || !isxdigit(static_cast<unsigned char>(*p))) return false; ++p; }
+        *out += '?';
+      } else if (e && strchr("\"\\/bfnrt", e)) {
+        *out += e;
+      } else {
+        return false;
+      }
+    }
+    if (p >= end) return false;
+    ++p; return true;
+  }
+  bool number(double *out) {
+    space();
+    char *stop = nullptr;
+    errno = 0;
+    double v = strtod(p, &stop);
+    if (stop == p || stop > end || errno) return false;
+    p = stop; *out = v; return true;
+  }
+  bool skip() {
+    space();
+    if (p >= end || depth > 64) return false;
+    if (*p == '"') { std::string s; return string(&s); }
+    if (*p == '{' || *p == '[') {
+      char open = *p, close = open == '{' ? '}' : ']';
+      ++p; ++depth;
+      if (eat(close)) { --depth; return true; }
+      do {
+        std::string key;
+        if (open == '{' && (!string(&key) || !eat(':'))) return false;
+        if (!skip()) return false;
+      } while (eat(','));
+      --depth;
+      return eat(close);
+    }
+    if (*p == 't') return literal("true");
+    if (*p == 'f') return literal("false");
+    if (*p == 'n') return literal("null");
+    double v; return number(&v);
+  }
+};
+
+// Reads dims.max_length of one graph object. *found is set when the field exists.
+bool graph_max_length(JsonCursor *j, bool *is_llm, long long *value, bool *found) {
+  if (!j->eat('{')) return false;
+  if (j->eat('}')) return true;
+  do {
+    std::string key;
+    if (!j->string(&key) || !j->eat(':')) return false;
+    if (key == "kind") {
+      std::string kind;
+      j->space();
+      if (j->p < j->end && *j->p == '"') { if (!j->string(&kind)) return false; *is_llm = kind == "llm"; }
+      else if (!j->skip()) return false;
+    } else if (key == "dims") {
+      if (!j->eat('{')) { if (!j->skip()) return false; continue; }
+      if (j->eat('}')) continue;
+      do {
+        std::string dim;
+        if (!j->string(&dim) || !j->eat(':')) return false;
+        if (dim == "max_length") {
+          double v;
+          j->space();
+          if (j->p < j->end && *j->p >= '0' && *j->p <= '9') {
+            if (!j->number(&v) || v != std::floor(v)) return false;
+            *value = static_cast<long long>(v); *found = true;
+          } else if (!j->skip()) return false;
+        } else if (!j->skip()) return false;
+      } while (j->eat(','));
+      if (!j->eat('}')) return false;
+    } else if (!j->skip()) return false;
+  } while (j->eat(','));
+  return j->eat('}');
+}
+
+// Context length of the manifest: dims.max_length of the "llm" graph, or of the
+// only graph that declares it. Returns -1 when absent or ambiguous.
+int manifest_max_length(const std::string &text) {
+  JsonCursor j{text.data(), text.data() + text.size()};
+  if (!j.eat('{')) return -1;
+  if (j.eat('}')) return -1;
+  long long llm = -1, other = -1;
+  int others = 0;
+  do {
+    std::string key;
+    if (!j.string(&key) || !j.eat(':')) return -1;
+    if (key != "graphs") { if (!j.skip()) return -1; continue; }
+    if (!j.eat('[')) return -1;
+    if (j.eat(']')) continue;
+    do {
+      bool is_llm = false, found = false;
+      long long value = -1;
+      if (!graph_max_length(&j, &is_llm, &value, &found)) return -1;
+      if (found && is_llm) llm = value;
+      else if (found) { other = value; ++others; }
+    } while (j.eat(','));
+    if (!j.eat(']')) return -1;
+  } while (j.eat(','));
+  if (!j.eat('}')) return -1;
+  j.space();
+  if (j.p != j.end) return -1;
+  long long result = llm > 0 ? llm : (others == 1 ? other : -1);
+  return result > 0 && result <= INT_MAX ? static_cast<int>(result) : -1;
+}
+
+bool read_at(FILE *f, uint64_t offset, void *data, size_t size) {
+  return offset <= static_cast<uint64_t>(LLONG_MAX) && fseeko(f, static_cast<off_t>(offset), SEEK_SET) == 0 &&
+         fread(data, 1, size, f) == size;
+}
+
+// New .msl layout (kv_count == 0): the resource table follows the 24-byte header,
+// one 88-byte entry each: name[64] | offset u64 | size u64 | access u32 | reserved u32.
+// The context length lives in the "manifest.json" resource.
+bool manifest_metadata(FILE *f, const unsigned char *hdr) {
+  uint32_t resources; memcpy(&resources, hdr + 12, 4);
+  if (resources == 0 || resources > 4096) return false;
+  if (fseeko(f, 0, SEEK_END) != 0) return false;
+  off_t file_size = ftello(f);
+  if (file_size < 0) return false;
+  uint64_t table_end = 24 + 88ull * resources;
+  if (table_end > static_cast<uint64_t>(file_size)) return false;
+  for (uint32_t i = 0; i < resources; ++i) {
+    unsigned char entry[88];
+    if (!read_at(f, 24 + 88ull * i, entry, sizeof(entry))) return false;
+    if (strncmp(reinterpret_cast<char *>(entry), "manifest.json", 64)) continue;
+    uint64_t offset, size;
+    memcpy(&offset, entry + 64, 8); memcpy(&size, entry + 72, 8);
+    if (offset < table_end || size == 0 || size > 16 * 1048576 || offset > static_cast<uint64_t>(file_size) ||
+        size > static_cast<uint64_t>(file_size) - offset) return false;
+    std::string text(size, '\0');
+    if (!read_at(f, offset, text.data(), size)) return false;
+    model_context = manifest_max_length(text);
+    if (model_context > 0) printf("META npu.max_length=%d\n", model_context);
+    return true;
+  }
+  return false;
+}
 bool metadata(const char *path) {
   FILE *f = fopen(path, "rb");
   if (!f) return false;
   unsigned char hdr[24];
   if (fread(hdr, 1, 24, f) != 24 || memcmp(hdr, ".MSL", 4)) { fclose(f); return false; }
   uint32_t count; memcpy(&count, hdr+8, 4);
+  if (count == 0) { bool ok = manifest_metadata(f, hdr); fclose(f); return ok; }
   if (count > 1024) { fclose(f); return false; }
   for (uint32_t i=0; i<count; ++i) {
     uint32_t n, type, size;
