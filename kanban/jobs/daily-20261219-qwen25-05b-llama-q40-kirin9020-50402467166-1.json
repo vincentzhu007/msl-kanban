@@ -1,0 +1,15 @@
+{
+  "id": "daily-20261219-qwen25-05b-llama-q40-kirin9020-50402467166-1",
+  "date": "20261219",
+  "recipe_id": "qwen25-05b-llama-q40-kirin9020",
+  "code_commit": "5875ee405ab9852b7cbafd3d965c47f2dea69665",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/50402467166",
+  "status": "SUCCEEDED",
+  "stage": "ARCHIVED",
+  "started_at": "2026-12-19T07:27:19.664097+08:00",
+  "build_commit": "07822bddf80d73f1168e592c52e69caaff820f9c",
+  "build_sha256": "a16f066998e9242fd477f8176e8f3a23dcd9b61bcc30846e8521968fd197a6a8",
+  "device_selection": "USB",
+  "result_id": "daily-20261219-qwen25-05b-llama-q40-kirin9020-50402467166-1",
+  "finished_at": "2026-12-19T07:33:21.723655+08:00"
+}
