@@ -1,0 +1,77 @@
+META model.name=model
+META model.version=1.0.0
+META model.dtype=fp16
+META arch.name=qwen2.5-1.5b
+META arch.num_layers=28
+META arch.hidden_size=1536
+META arch.intermediate_size=8960
+META arch.num_heads=12
+META arch.num_kv_heads=2
+META arch.head_dim=128
+META arch.vocab_size=151936
+META arch.max_position_embeddings=32768
+META arch.tie_word_embeddings=1
+META npu.max_length=2048
+META npu.chunk_size=64
+META npu.scale_gp_size=32
+META npu.embedding_quant=1
+META npu.skip_lmhead=1
+META npu.q4_0_weight_layout=q4_0_nzf_compact_phase4
+META npu.embedding_format=W4A16
+META npu.om_weight_dir=weights
+SPEC {"protocol_version":1,"context_tokens":2048,"input_tokens":1024,"output_tokens":128,"repetitions":10,"threads":4,"batch":64,"input_tokens_source":"recipe-verification-evidence"}
+MODEL_BYTES 722925056
+PID 35958 MONOTONIC_MS 8238671310.106867
+WALL_MS 1797074113752.216064 MONOTONIC_MS 8238671310.117804
+MEMORY_BASELINE scope=before_model_create pid=35958
+PHASE baseline_start monotonic_ms=8238671310.122960
+PHASE baseline_end monotonic_ms=8238691311.668273
+[INFO]  nnrt: [perf] GetInstance(dlopen): 36.7623ms
+[INFO]  nnrt: NNDevice_GetAllDevicesID returned 1 devices
+[INFO]  nnrt: Selected device HIAI_F with ID 8987859593747354028
+[INFO]  nnrt: Model output 0 name: output_0_enum_shape_graph/case0_0
+[INFO]  nnrt: Model contract check passed (64 inputs / 1 outputs, interleaved KV)
+[INFO]  nnrt: Model logits width 151936, embedding vocab 151936, sampling vocab 151936
+[INFO]  nnrt: [perf] BuildModel: 1931.84ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/embedding: 0.00125ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/rope_sin: 0.735938ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/rope_cos: 0.713437ms
+[INFO]  nnrt: [perf] LoadCpuBuffers/attention_mask: 11.5738ms
+[INFO]  nnrt: [perf] LoadCpuBuffers: 13.0773ms
+[INFO]  nnrt: [perf] KVCacheAlloc: 40.5103ms
+[INFO]  nnrt: [perf] CreateTensors: 66.2166ms
+[INFO]  nnrt: [perf] KVReset: 1.31094ms
+[INFO]  nnrt: SingleGraphDecoder::Build succeeded
+BUILD status=0 ms=2105.360938 rss_before_kib=115696 rss_loaded_kib=219224
+INIT {"model_init_ms":2105.455937}
+PHASE inference run=1 monotonic_ms=8238693417.794054
+PHASE end run=1 monotonic_ms=8238697373.709679
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":1,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3135.718750,"decode_ms":728.670625,"decode_tps":10.978897,"total_ms":3955.915625,"rss_after_kib":219268,"process_hwm_kib":219268}
+PHASE inference run=2 monotonic_ms=8238697374.437335
+PHASE end run=2 monotonic_ms=8238701395.864210
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":2,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3202.211563,"decode_ms":727.441250,"decode_tps":10.997452,"total_ms":4021.426875,"rss_after_kib":219284,"process_hwm_kib":219284}
+PHASE inference run=3 monotonic_ms=8238701396.707335
+PHASE end run=3 monotonic_ms=8238705418.243742
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":3,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3199.150782,"decode_ms":730.105156,"decode_tps":10.957326,"total_ms":4021.536407,"rss_after_kib":219292,"process_hwm_kib":219292}
+PHASE inference run=4 monotonic_ms=8238705418.906398
+PHASE end run=4 monotonic_ms=8238709441.305773
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":4,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3199.657656,"decode_ms":730.437813,"decode_tps":10.952336,"total_ms":4022.399375,"rss_after_kib":219296,"process_hwm_kib":219296}
+PHASE inference run=5 monotonic_ms=8238709441.987179
+PHASE end run=5 monotonic_ms=8238713448.921867
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":5,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3189.007969,"decode_ms":725.490937,"decode_tps":11.027016,"total_ms":4006.934688,"rss_after_kib":219296,"process_hwm_kib":219296}
+PHASE inference run=6 monotonic_ms=8238713449.654992
+PHASE end run=6 monotonic_ms=8238717458.917648
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":6,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3188.312187,"decode_ms":728.659844,"decode_tps":10.979060,"total_ms":4009.262656,"rss_after_kib":219160,"process_hwm_kib":219160}
+PHASE inference run=7 monotonic_ms=8238717459.704210
+PHASE end run=7 monotonic_ms=8238721498.467492
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":7,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3219.015313,"decode_ms":728.399375,"decode_tps":10.982986,"total_ms":4038.763282,"rss_after_kib":219080,"process_hwm_kib":219080}
+PHASE inference run=8 monotonic_ms=8238721499.159835
+PHASE end run=8 monotonic_ms=8238725529.707492
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":8,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3209.122032,"decode_ms":730.059843,"decode_tps":10.958006,"total_ms":4030.547657,"rss_after_kib":219080,"process_hwm_kib":219080}
+PHASE inference run=9 monotonic_ms=8238725530.663429
+PHASE end run=9 monotonic_ms=8238729534.495617
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":9,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3183.394063,"decode_ms":729.376718,"decode_tps":10.968269,"total_ms":4003.832188,"rss_after_kib":219076,"process_hwm_kib":219076}
+PHASE inference run=10 monotonic_ms=8238729535.084835
+PHASE end run=10 monotonic_ms=8238733554.453898
+RESULT {"hello_repetitions":1024,"prompt_bytes":6144,"run":10,"warmup":false,"status":0,"finish_reason":1,"output_callbacks":9,"ttft_ms":3196.703125,"decode_ms":731.261407,"decode_tps":10.940000,"total_ms":4019.369063,"rss_after_kib":219076,"process_hwm_kib":219076}
+DESTROY status=0

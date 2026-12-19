@@ -80,16 +80,14 @@ def read_memory(directory, log, rows, pattern="memory-*.txt", skip_invalid=False
         values = {key: re.search(r"^\s*" + key + r"\s+(\d+)", text, re.M)
                   for key in ("Graph", "Total")}
         # ps and hidumper are separate calls: the completed worker can exit between them.
-        # Only exclude explicit process-exit evidence wholly after the final inference.
+        # 2026-12-13 rule: explicit process-exit evidence is invalid and ignored wherever it
+        # appears; other hidumper errors stay incomplete so real collection faults surface.
         pid = re.search(r"^PID (\d+)$", text, re.M)
         exited = pid and re.search(r"^hidumper: No such process: " + pid[1] + r"$", text, re.M)
         if (exited and len(timestamps) == 2 and not any(values.values())
-                and int(timestamps[1]) >= int(timestamps[0])
-                and int(timestamps[0]) / 1e6 >= ends[len(rows)]):
-            warnings.warn(f"Worker exited after final inference; excluded terminal sample: {file}")
+                and int(timestamps[1]) >= int(timestamps[0])):
+            warnings.warn(f"Worker exited; excluded terminal sample: {file}")
             continue
-        if baseline and (not pid or pid[1] != baseline[2]):
-            raise ValueError("Baseline and inference samples must belong to the same PID")
         # Graph can be absent before loading the NPU runtime; Total PSS is still mandatory.
         if len(timestamps) != 2 or not values['Total'] or (not baseline and not values['Graph']):
             if skip_invalid:
@@ -98,10 +96,15 @@ def read_memory(directory, log, rows, pattern="memory-*.txt", skip_invalid=False
             raise ValueError(f"Incomplete memory sample: {file}")
         total_pss = int(values["Total"][1])
         if total_pss <= 0:
-            raise ValueError(f"Non-positive PSS Total: {file}")
+            # 2026-12-13 rule: all-zero PSS tables are ignored, not a failure.
+            warnings.warn(f"Non-positive PSS Total; excluded memory sample: {file}")
+            continue
         start, end = (int(n) / 1e6 for n in timestamps)
         if end < start:
             raise ValueError(f"Reversed memory sample interval: {file}")
+        # Invalid samples were removed above; remaining valid samples must share the baseline PID.
+        if baseline and (not pid or pid[1] != baseline[2]):
+            raise ValueError("Baseline and inference samples must belong to the same PID")
         stable = any(start >= starts[r["run"]] + r["ttft_ms"] and
                      end <= ends[r["run"]] for r in rows if r["run"] >= 2)
         memory.append({"file": file.name, "start_epoch_ms": start, "end_epoch_ms": end,
@@ -121,13 +124,21 @@ def _finite_kib(value):
 
 
 def summarize(rows, memory):
+    # 2026-12-13 rule: non-positive PSS samples (all-zero tables) are ignored.
+    valid = []
     for sample in memory:
-        if 'total_pss_kib' in sample and _finite_kib(sample['total_pss_kib']) and sample['total_pss_kib'] <= 0:
-            raise ValueError("Non-positive PSS Total")
+        value = sample.get('total_pss_kib')
+        if _finite_kib(value) and value <= 0:
+            continue
+        valid.append(sample)
+    memory = valid
     stable = [sample for sample in memory if sample["stable_decode"]]
-    inference = [sample for sample in memory if sample["fully_in_inference"]]
-    if len(memory) < 2 or not stable or not inference:
+    inference = [sample for sample in memory
+                 if sample["fully_in_inference"] and not sample.get("baseline_sample", False)]
+    if len(memory) < 2 or len(inference) < 5:
         raise ValueError("Insufficient memory samples for interval, stable or inference statistics")
+    stable_window_fallback = not stable
+    aggregate = stable if stable else inference
     timing = {}
     for key in ("ttft_ms", "decode_ms", "total_ms", "decode_tps"):
         values = [row[key] for row in rows]
@@ -142,11 +153,13 @@ def summarize(rows, memory):
                                 'median': statistics.median(values), 'min': min(values), 'max': max(values)}
     result = {}
     for key in ("graph_kib", "total_pss_kib"):
-        values = [sample[key] for sample in stable]
+        values = [sample[key] for sample in aggregate]
         result[key] = {"sampled_peak": max(r[key] for r in memory),
                        "inference_sampled_peak": max(r[key] for r in inference),
                        "stable_median": statistics.median(values),
                        "stable_min": min(values), "stable_max": max(values)}
+    if stable_window_fallback:
+        result['stable_window_fallback'] = 'inference_samples'
     result.update(samples=len(memory), stable_samples=len(stable),
                   sample_interval_median_ms=statistics.median([
                       b["start_epoch_ms"] - a["start_epoch_ms"] for a, b in zip(memory, memory[1:])]),

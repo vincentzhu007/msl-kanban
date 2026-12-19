@@ -572,8 +572,9 @@ def run(repo, recipe_path, config, day, force=False):
             if safe:
                 # Read-only. The tuple is created only after the dedup check, under this same lease.
                 planned_port = plan_host_port(
-                    env, config, listing_text=read_fport_listing(env['device']['serial']),
-                    listeners=listening_tcp_ports())['host_port']
+                    env, config,
+                    listing_text=read_fport_listing(env['device']['serial'], evidence_dir=task),
+                    listeners=listening_tcp_ports(), evidence_dir=task)['host_port']
                 env['device']['port'] = str(planned_port)
             device_key = completed_device_key(env['device'], safe or selection == 'USB')
             source_identity = digest(source_manifest(Path(config['model_generation']['source_model']))) if backend == 'msl' and config.get('model_generation') else None

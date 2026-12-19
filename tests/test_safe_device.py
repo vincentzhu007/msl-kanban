@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import socket
 import struct
 import subprocess
@@ -20,7 +21,7 @@ from daily_ci.safe_br_io import (
 from daily_ci.safe_transport import (
     DETACHED_WORKER_NOTE, SafeSession, aa_start_shell, choose_host_port, decode_hilog_stream,
     listening_tcp_ports, open_safe_session, parse_forwards, parse_proc_net_tcp, plan_host_port,
-    refuse_serial, requires_safe_norestart,
+    read_fport_listing, refuse_serial, requires_safe_norestart,
 )
 from daily_ci.workflow_tasks import ORIGINAL_FIVE, SCHEDULED, select_tasks
 from recipe_ci.execution import execute
@@ -282,6 +283,107 @@ class PortPolicyTests(unittest.TestCase):
     def test_preferred_port_skips_a_busy_candidate_inside_the_range(self):
         rows = parse_forwards(f'{SERIAL} tcp:19147 tcp:8888 [Forward]\n{SERIAL} tcp:19005 tcp:8888 [Forward]\n')
         self.assertEqual(choose_host_port(rows, {19148}, 19147), 19149)
+
+
+class ForwardListingTests(unittest.TestCase):
+    def test_empty_listing_variants_return_empty_tuple(self):
+        for text in ('[Empty]\r\n', '[Empty]', '  \r\n[Empty]\r\n\n', '\n[Empty]\n  ', ''):
+            with self.subTest(text=text):
+                self.assertEqual(parse_forwards(text), ())
+
+    def test_normal_three_and_four_field_rows_parse(self):
+        self.assertEqual(parse_forwards(f'{SERIAL} tcp:19147 tcp:8888\n'),
+                         ((SERIAL, 'tcp:19147', 'tcp:8888'),))
+        self.assertEqual(parse_forwards(f'{SERIAL} tcp:19005 tcp:8888 [Forward]\r\n'),
+                         ((SERIAL, 'tcp:19005', 'tcp:8888'),))
+
+    def test_mixed_and_malformed_listings_still_fail_closed(self):
+        for text in (
+                '[Empty]\n127.0.0.1:2000 tcp:19005 tcp:8888 [Forward]\n',
+                '127.0.0.1:2000 tcp:19005 tcp:8888 [Forward]\n[Empty]\n',
+                '[Empty] extra\n',
+                'unexpected line\n',
+                '[Fail] listing unavailable\n'):
+            with self.subTest(text=text), self.assertRaises(SafeTransportError):
+                parse_forwards(text)
+
+    def test_parse_failure_writes_raw_text_only_when_evidence_dir_given(self):
+        raw = '[Empty] trailing\r\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SafeTransportError) as caught:
+                parse_forwards(raw, evidence_dir=Path(tmp))
+            self.assertIn('unparsed fport line', str(caught.exception))
+            self.assertEqual((Path(tmp) / 'fport-ls-unparsed.txt').read_bytes(), raw.encode())
+        with tempfile.TemporaryDirectory() as tmp:
+            valid = f'{SERIAL} tcp:19147 tcp:8888 [Forward]\n'
+            self.assertEqual(parse_forwards(valid, evidence_dir=Path(tmp)),
+                             ((SERIAL, 'tcp:19147', 'tcp:8888'),))
+            self.assertEqual(parse_forwards('[Empty]\r\n', evidence_dir=Path(tmp)), ())
+            self.assertFalse((Path(tmp) / 'fport-ls-unparsed.txt').exists())
+
+    def test_no_evidence_dir_writes_nothing(self):
+        original = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with self.assertRaises(SafeTransportError):
+                    parse_forwards('not a listing\n')
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+            finally:
+                os.chdir(original)
+
+    def test_evidence_write_failure_does_not_mask_parse_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / 'not-a-directory'
+            blocker.write_text('x')
+            with self.assertRaises(SafeTransportError) as caught:
+                parse_forwards('not a listing\n', evidence_dir=blocker)
+            self.assertIn('unparsed fport line', str(caught.exception))
+
+    def test_read_fport_listing_and_plan_host_port_pass_evidence_dir(self):
+        raw = f'{SERIAL} tcp:19005 tcp:8888 UNKNOWN\r\n'
+
+        def bad_hdc(serial, args, timeout):
+            return subprocess.CompletedProcess(args, 0, raw, '')
+
+        def empty_hdc(serial, args, timeout):
+            return subprocess.CompletedProcess(args, 0, '[Empty]\r\n', '')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SafeTransportError):
+                read_fport_listing(SERIAL, hdc=bad_hdc, evidence_dir=Path(tmp))
+            self.assertEqual((Path(tmp) / 'fport-ls-unparsed.txt').read_bytes(), raw.encode())
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(read_fport_listing(SERIAL, hdc=empty_hdc, evidence_dir=Path(tmp)),
+                             '[Empty]\r\n')
+            self.assertFalse((Path(tmp) / 'fport-ls-unparsed.txt').exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SafeTransportError):
+                plan_host_port({'device': {'serial': SERIAL}},
+                               config_for('qwen25-15b-msl-w4a16-kirin9020', 19147),
+                               listing_text='bad listing\n', listeners=set(),
+                               evidence_dir=Path(tmp))
+            self.assertEqual((Path(tmp) / 'fport-ls-unparsed.txt').read_text(), 'bad listing\n')
+
+    def test_safe_session_listing_failure_writes_evidence_to_task_dir(self):
+        raw = f'{SERIAL} tcp:19005 tcp:8888 BROKEN\r\n'
+
+        def bad_hdc(serial, args, timeout):
+            return subprocess.CompletedProcess(args, 0, raw, '')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            session = SafeSession(SERIAL, 19147, bad_hdc, Path(tmp))
+            with self.assertRaises(SafeTransportError) as caught:
+                session._listing()
+            self.assertIn('unparsed fport line', str(caught.exception))
+            self.assertEqual((Path(tmp) / 'fport-ls-unparsed.txt').read_bytes(), raw.encode())
+        with tempfile.TemporaryDirectory() as tmp:
+            def fail_hdc(serial, args, timeout):
+                return subprocess.CompletedProcess(args, 0, '[Fail] unavailable\n', '')
+            session = SafeSession(SERIAL, 19147, fail_hdc, Path(tmp))
+            with self.assertRaises(SafeTransportError):
+                session._listing()
+            self.assertEqual((Path(tmp) / 'fport-ls-unparsed.txt').read_text(), '[Fail] unavailable\n')
 
 
 class TransferTests(unittest.TestCase):

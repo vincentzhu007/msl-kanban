@@ -36,7 +36,7 @@ def memory(floor, stable_total=500000):
                     total_pss_kib=value, start_epoch_ms=i * 1000, baseline_sample=True,
                     pid=12, baseline_scope='before_model_create')
                for i, value in enumerate(floor)]
-    for extra in (1, 2):
+    for extra in range(1, 6):
         samples.append(dict(stable_decode=True, fully_in_inference=True, graph_kib=50,
                             total_pss_kib=stable_total, start_epoch_ms=(len(floor) + extra) * 1000,
                             baseline_sample=False, pid=12, baseline_scope='before_model_create'))

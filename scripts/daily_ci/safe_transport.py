@@ -74,13 +74,33 @@ def conflicting_workers(ps_text):
     return found
 
 
-def parse_forwards(text):
-    """Parse `hdc -t SERIAL fport ls`. Unparsed text fails closed."""
+def _write_unparsed_listing(text, evidence_dir):
+    """Keep the raw fport listing for diagnosis without masking the parse error."""
+    if evidence_dir is None or text is None:
+        return
+    try:
+        directory = Path(evidence_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+        with (directory / 'fport-ls-unparsed.txt').open('w', newline='') as handle:
+            handle.write(text)
+    except Exception:
+        pass
+
+
+def parse_forwards(text, *, evidence_dir=None):
+    """Parse `hdc -t SERIAL fport ls`. Unparsed text fails closed.
+
+    hdc 3.2.0d prints "[Empty]" when no forward exists. Keep that special case
+    exact: mixing "[Empty]" with rows or trailing tokens still fails closed.
+    """
     if text is None:
         raise SafeTransportError('missing fport listing')
     stripped = text.lstrip()
     if stripped.startswith('[Fail]'):
+        _write_unparsed_listing(text, evidence_dir)
         raise SafeTransportError('hdc fport ls failed; not editing forwards')
+    if text.strip() == '[Empty]':
+        return ()
     rows = []
     for line in text.splitlines():
         if not line.strip():
@@ -89,12 +109,14 @@ def parse_forwards(text):
         if (len(fields) not in (3, 4) or (len(fields) == 4 and fields[3] != '[Forward]') or
                 not re.fullmatch(r'[A-Za-z0-9_.:-]+', fields[0]) or
                 not fields[1].startswith('tcp:') or not fields[2].startswith('tcp:')):
+            _write_unparsed_listing(text, evidence_dir)
             raise SafeTransportError('unparsed fport line; not editing forwards')
         local_port = fields[1][4:]
         remote_port = fields[2][4:]
         if (not local_port.isascii() or not local_port.isdigit() or
                 not remote_port.isascii() or not remote_port.isdigit() or
                 not 1 <= int(local_port) <= 65535 or not 1 <= int(remote_port) <= 65535):
+            _write_unparsed_listing(text, evidence_dir)
             raise SafeTransportError('unparsed fport ports; not editing forwards')
         rows.append((fields[0], fields[1], fields[2]))
     return tuple(rows)
@@ -218,12 +240,15 @@ class SafeSession:
         completed = self._hdc(self.serial, list(args), timeout)
         text = (getattr(completed, 'stdout', '') or '') + (getattr(completed, 'stderr', '') or '')
         if text.lstrip().startswith('[Fail]'):
+            if args == ['fport', 'ls']:
+                _write_unparsed_listing(text, self.task_dir)
             raise SafeTransportError('hdc command failed; not restarting the app')
         return completed
 
     def _listing(self):
         completed = self.hdc(['fport', 'ls'], timeout=15)
-        return parse_forwards((completed.stdout or '') + (completed.stderr or ''))
+        return parse_forwards((completed.stdout or '') + (completed.stderr or ''),
+                              evidence_dir=self.task_dir)
 
     def create(self, before):
         if self.created:
@@ -558,25 +583,26 @@ def open_safe_session(env, config, task_dir, port, *, hdc=None):
         session.close()
 
 
-def read_fport_listing(serial, hdc=None):
+def read_fport_listing(serial, hdc=None, *, evidence_dir=None):
     """Read one device's forwards. The command is targeted, so device 3000 is not queried."""
     serial = refuse_serial(serial)
     completed = (hdc or default_hdc)(serial, ['fport', 'ls'], 15)
     text = (completed.stdout or '') + (completed.stderr or '')
     if text.lstrip().startswith('[Fail]') or completed.returncode not in (0, None):
+        _write_unparsed_listing(text, evidence_dir)
         raise SafeTransportError('hdc fport ls failed; not editing forwards')
-    parse_forwards(text)
+    parse_forwards(text, evidence_dir=evidence_dir)
     return text
 
 
-def plan_host_port(env, config, *, listing_text, listeners):
+def plan_host_port(env, config, *, listing_text, listeners, evidence_dir=None):
     """Read-only choice used before the dedup key. Does not create a forward."""
     serial = refuse_serial(env['device']['serial'])
     transport = config['device_transport']
     if transport.get('device_port') != DEVICE_PORT:
         raise SafeTransportError('safe_norestart only forwards to device port 8888')
     preferred = transport.get('preferred_host_port')
-    rows = parse_forwards(listing_text)
+    rows = parse_forwards(listing_text, evidence_dir=evidence_dir)
     port = choose_host_port(rows, listeners, None if preferred is None else int(preferred))
     return {'serial': serial, 'host_port': port, 'device_port': DEVICE_PORT, 'rows': rows,
             'editable_rows': tuple(row for row in rows if row[0] == serial)}

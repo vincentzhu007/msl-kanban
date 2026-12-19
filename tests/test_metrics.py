@@ -2,11 +2,13 @@
 import copy
 import json
 from pathlib import Path
+import statistics
 import subprocess
 import sys
 import tempfile
 import shutil
 import unittest
+import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -38,7 +40,7 @@ class MeasurementTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 validate_rows(invalid)
 
-    def test_only_excludes_process_exit_after_final_inference(self):
+    def test_excludes_process_exit_samples_but_not_other_errors(self):
         wall = 1700000000000
         log = f"WALL_MS {wall} MONOTONIC_MS 0\nPHASE inference run=1 monotonic_ms=0\nPHASE end run=1 monotonic_ms=1000"
         rows = [{'run': 1, 'ttft_ms': 100}]
@@ -47,17 +49,17 @@ class MeasurementTests(unittest.TestCase):
             def write_sample(start):
                 path.write_text(f"PID 123\n{start * 1000000}\nhidumper: No such process: 123\n{(start + 10) * 1000000}\n")
             write_sample(wall + 1001)
-            with self.assertWarnsRegex(UserWarning, 'exited after final'):
+            with self.assertWarnsRegex(UserWarning, 'excluded terminal sample'):
                 self.assertEqual(read_memory(Path(tmp), log, rows), [])
             write_sample(wall + 999)
-            with self.assertRaisesRegex(ValueError, 'Incomplete memory'):
-                read_memory(Path(tmp), log, rows)
+            with self.assertWarnsRegex(UserWarning, 'excluded terminal sample'):
+                self.assertEqual(read_memory(Path(tmp), log, rows), [])
             path.write_text(f"PID 123\n{(wall + 1001) * 1000000}\nother error\n{(wall + 1011) * 1000000}\n")
             with self.assertRaisesRegex(ValueError, 'Incomplete memory'):
                 read_memory(Path(tmp), log, rows)
 
-    def test_non_positive_pss_total_is_rejected(self):
-        # Pre-existing parser gap: a zero Total used to summarize. Not introduced by the 1.5B head.
+    def test_non_positive_pss_total_is_ignored(self):
+        # 2026-12-13 rule: an all-zero PSS table is invalid data and is ignored, not a failure.
         wall = 1_700_000_000_000
         log = (
             f'WALL_MS {wall} MONOTONIC_MS 0\n'
@@ -75,13 +77,13 @@ class MeasurementTests(unittest.TestCase):
             for index, start in enumerate((wall + 1000, wall + 6000)):
                 (directory / f'memory-{index:04d}.txt').write_text(
                     f'PID 9\n{start * 1000000}\n  Graph 1\n  Total 0\n{(start + 10) * 1000000}\n')
-            with self.assertRaisesRegex(ValueError, 'Non-positive PSS Total'):
-                read_memory(directory, log, rows)
+            with self.assertWarnsRegex(UserWarning, 'Non-positive PSS Total'):
+                self.assertEqual(read_memory(directory, log, rows), [])
             (directory / 'memory-0000.txt').write_text(
                 f'PID 9\n{(wall + 1000) * 1000000}\nhidumper failed\n{(wall + 1010) * 1000000}\n')
             with self.assertRaisesRegex(ValueError, 'Incomplete memory'):
                 read_memory(directory, log, rows)
-        with self.assertRaisesRegex(ValueError, 'Non-positive PSS Total'):
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
             summarize(rows, [
                 {'stable_decode': True, 'fully_in_inference': True, 'graph_kib': 1,
                  'total_pss_kib': 0, 'start_epoch_ms': 1},
@@ -100,7 +102,7 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_rows(rows[:5], backend="llama", count=10)
         memory = [dict(stable_decode=True, fully_in_inference=True,
-                       graph_kib=10, total_pss_kib=20, start_epoch_ms=i) for i in (1, 2)]
+                       graph_kib=10, total_pss_kib=20, start_epoch_ms=i) for i in range(1, 6)]
         timing, _ = summarize(rows, memory)
         self.assertEqual(timing['decode_ms']['p90'], 9)
 
@@ -114,7 +116,7 @@ class MeasurementTests(unittest.TestCase):
         rows = [dict(prefill_ms=i, ttft_ms=i+1, decode_ms=2, total_ms=i+3, decode_tps=10)
                 for i in range(1, 11)]
         memory = [dict(stable_decode=True, fully_in_inference=True, graph_kib=1,
-                       total_pss_kib=2, start_epoch_ms=i) for i in (1, 2)]
+                       total_pss_kib=2, start_epoch_ms=i) for i in range(1, 6)]
         self.assertEqual(summarize(rows, memory)[0]['prefill_ms']['p90'], 9)
         rows[0]['prefill_ms'] = 100
         with self.assertRaises(ValueError):
@@ -133,11 +135,12 @@ if __name__ == "__main__":
 
 class BaselinePssTests(unittest.TestCase):
     def samples(self):
-        return [dict(stable_decode=i>=3, fully_in_inference=i>=3,
+        values = [100, 102, 98, 200, 210, 220, 210, 210]
+        return [dict(stable_decode=i>=3, fully_in_inference=i>=3 and i < 8,
                      graph_kib=0 if i<3 else 50, total_pss_kib=v,
                      start_epoch_ms=i*1000, baseline_sample=i<3, pid=12,
                      baseline_scope='before_model_create')
-                for i,v in enumerate([100,102,98,200,220])]
+                for i,v in enumerate(values)]
 
     def test_subtracts_median_and_preserves_raw(self):
         _, stats=summarize([dict(ttft_ms=1,decode_ms=1,total_ms=2,decode_tps=1)],self.samples())
@@ -198,9 +201,10 @@ class BaselinePssTests(unittest.TestCase):
         for i, (start, total) in enumerate([(3000, 100), (8000, 102), (15000, 98)]):
             (root / f'memory-{i:04d}.txt').write_text(
                 f"PID 42\n{int((wall+start)*1e6)}\n  Total  {total}\n{int((wall+start+10)*1e6)}\n")
-        (root / 'memory-0003.txt').write_text(
-            f"PID 42\n{int((wall+21100)*1e6)}\n  Graph  50\n  Total  200\n{int((wall+21200)*1e6)}\n")
-        (root / 'memory-0004.txt').write_text(
+        for index, start in enumerate((21100, 21200, 21300, 21400), start=3):
+            (root / f'memory-{index:04d}.txt').write_text(
+                f"PID 42\n{int((wall+start)*1e6)}\n  Graph  50\n  Total  200\n{int((wall+start+10)*1e6)}\n")
+        (root / 'memory-0007.txt').write_text(
             f"PID 42\n{int((wall+23250)*1e6)}\n  Graph  50\n  Total  210\n{int((wall+23260)*1e6)}\n")
         return log
 
@@ -241,7 +245,7 @@ class BaselinePssTests(unittest.TestCase):
                         total_pss_kib=value, start_epoch_ms=i * 1000, baseline_sample=True,
                         pid=12, baseline_scope='before_model_create')
                    for i, value in enumerate(floor)]
-        for extra in (1, 2):
+        for extra in range(1, 6):
             samples.append(dict(stable_decode=True, fully_in_inference=True, graph_kib=50,
                                 total_pss_kib=stable_total, start_epoch_ms=(len(floor) + extra) * 1000,
                                 baseline_sample=False, pid=12, baseline_scope='before_model_create'))
@@ -315,7 +319,7 @@ class BaselinePssTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
             summarize(self.rows(), idle)
         bare = [dict(stable_decode=True, fully_in_inference=True, graph_kib=10,
-                     total_pss_kib=20, start_epoch_ms=i) for i in (1, 2)]
+                     total_pss_kib=20, start_epoch_ms=i) for i in range(1, 6)]
         _, stats = summarize(self.rows(), bare)
         self.assertNotIn('net_pss_kib', stats)
         self.assertNotIn('baseline_pss_kib', stats)
@@ -362,3 +366,188 @@ class BaselinePssTests(unittest.TestCase):
         mismatched['quality']['warnings'][0]['observed_method'] = 'pre-runtime-pss-v1'
         with self.assertRaisesRegex(Exception, 'method mismatch'):
             require_declared_baseline(lock, mismatched)
+
+class MemorySamplingRuleTests(unittest.TestCase):
+    """2026-12-13 memory sampling rule and real 1.5B Q3_0 regression fixtures."""
+
+    def test_real_15b_q30_fixture_falls_back_to_inference_samples(self):
+        fixture = ROOT / 'tests/fixtures/qwen25-15b-msl-q30-kirin9020-20261212'
+        rows = json.loads((fixture / 'samples.json').read_text())
+        log = (fixture / 'inference.log').read_text()
+        memory = read_memory(fixture, log, rows)
+        self.assertEqual(len(memory), 16)
+        inference = [sample for sample in memory if sample['fully_in_inference']]
+        baseline = [sample for sample in memory if sample.get('baseline_sample')]
+        self.assertEqual(len(inference), 10)
+        self.assertEqual(len(baseline), 5)
+        self.assertFalse(any(sample['stable_decode'] for sample in memory))
+        _, stats = summarize(rows, memory)
+        self.assertEqual(stats['stable_window_fallback'], 'inference_samples')
+        self.assertEqual(stats['stable_samples'], 0)
+        totals = [sample['total_pss_kib'] for sample in inference]
+        graphs = [sample['graph_kib'] for sample in inference]
+        for key, values in (('total_pss_kib', totals), ('graph_kib', graphs)):
+            self.assertEqual(stats[key]['stable_median'], statistics.median(values))
+            self.assertEqual(stats[key]['stable_min'], min(values))
+            self.assertEqual(stats[key]['stable_max'], max(values))
+            self.assertEqual(stats[key]['inference_sampled_peak'], max(values))
+        baseline_median = statistics.median(sample['total_pss_kib'] for sample in baseline)
+        self.assertEqual(stats['baseline_pss_kib']['median'], baseline_median)
+        self.assertEqual(stats['net_pss_kib']['stable_median'],
+                         statistics.median(totals) - baseline_median)
+
+    def test_real_zero_pss_terminal_fixture_is_ignored(self):
+        fixture = ROOT / 'tests/fixtures/qwen25-05b-msl-w4a16-kirin9020-zero-pss-2c7af0642eaf'
+        rows = json.loads((fixture / 'samples.json').read_text())
+        log = (fixture / 'inference.log').read_text()
+        with self.assertWarnsRegex(UserWarning, 'Non-positive PSS Total'):
+            memory = read_memory(fixture, log, rows)
+        self.assertNotIn('memory-0014.txt', [sample['file'] for sample in memory])
+        self.assertTrue(all(sample['total_pss_kib'] > 0 for sample in memory))
+        _, stats = summarize(rows, memory)
+        self.assertEqual(stats['samples'], len(memory))
+        self.assertGreaterEqual(stats['stable_samples'], 1)
+        self.assertNotIn('Non-positive PSS Total', json.dumps(stats))
+
+    def test_read_memory_and_summarize_ignore_zero_and_exited_samples(self):
+        wall = 1700000000000.0
+        log = (
+            f'WALL_MS {wall} MONOTONIC_MS 0\n'
+            'MEMORY_BASELINE scope=before_model_create pid=42\n'
+            'PHASE baseline_start monotonic_ms=0\n'
+            'PHASE baseline_end monotonic_ms=20000\n'
+            'PHASE inference run=1 monotonic_ms=21000\nPHASE end run=1 monotonic_ms=22000\n'
+            'PHASE inference run=2 monotonic_ms=23000\nPHASE end run=2 monotonic_ms=25000\n'
+        )
+        rows = [
+            {'run': 1, 'ttft_ms': 100, 'decode_ms': 1, 'total_ms': 2, 'decode_tps': 1},
+            {'run': 2, 'ttft_ms': 200, 'decode_ms': 1, 'total_ms': 2, 'decode_tps': 1},
+        ]
+
+        def complete_sample(start, total, graph=50):
+            return (f'PID 42\n{int((wall + start) * 1e6)}\n  Graph  {graph}\n'
+                    f'  Total  {total}\n{int((wall + start + 10) * 1e6)}\n')
+
+        def zero_sample(start, *, graph=True):
+            body = f'PID 42\n{int((wall + start) * 1e6)}\n'
+            if graph:
+                body += '  Graph  0\n'
+            return body + f'  Total  0\n{int((wall + start + 10) * 1e6)}\n'
+
+        def exited_sample(start):
+            return (f'PID 42\n{int((wall + start) * 1e6)}\nhidumper: No such process: 42\n'
+                    f'{int((wall + start + 10) * 1e6)}\n')
+
+        files = {
+            'memory-0000.txt': complete_sample(3000, 100, graph=0),
+            'memory-0001.txt': complete_sample(8000, 102, graph=0),
+            'memory-0002.txt': complete_sample(15000, 98, graph=0),
+            'memory-0003.txt': zero_sample(5000, graph=False),
+            'memory-0004.txt': complete_sample(23250, 200),
+            'memory-0005.txt': complete_sample(23500, 210),
+            'memory-0006.txt': complete_sample(23600, 220),
+            'memory-0007.txt': complete_sample(23700, 230),
+            'memory-0008.txt': complete_sample(23800, 240),
+            'memory-0009.txt': zero_sample(24000),
+            'memory-0010.txt': exited_sample(23300),
+            'memory-0011.txt': exited_sample(25100),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name, text in files.items():
+                (directory / name).write_text(text)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always')
+                memory = read_memory(directory, log, rows)
+            messages = [str(item.message) for item in caught]
+            self.assertEqual(sum('Non-positive PSS Total' in message for message in messages), 2)
+            self.assertEqual(sum('excluded terminal sample' in message for message in messages), 2)
+        self.assertEqual(len(memory), 8)
+        self.assertEqual(sum(1 for sample in memory if sample['fully_in_inference']), 5)
+        self.assertTrue(all(sample['total_pss_kib'] > 0 for sample in memory))
+        _, stats = summarize(rows, memory)
+        self.assertEqual(stats['samples'], 8)
+        self.assertEqual(stats['stable_samples'], 5)
+        self.assertEqual(stats['total_pss_kib']['sampled_peak'], 240)
+        self.assertEqual(stats['total_pss_kib']['inference_sampled_peak'], 240)
+        self.assertEqual(stats['total_pss_kib']['stable_median'], 220)
+        self.assertEqual(stats['net_pss_kib']['stable_median'], 120)
+        self.assertNotIn('stable_window_fallback', stats)
+        # summarize also ignores zero Total PSS samples passed directly.
+        polluted = [dict(memory[0], total_pss_kib=0),
+                    dict(memory[-1], total_pss_kib=0)] + memory
+        _, filtered = summarize(rows, polluted)
+        self.assertEqual(filtered['samples'], 8)
+        self.assertEqual(filtered['stable_samples'], 5)
+        self.assertEqual(filtered['total_pss_kib']['stable_median'], 220)
+
+    def test_requires_five_valid_inference_samples_and_not_baseline(self):
+        rows = [{'ttft_ms': 1, 'decode_ms': 1, 'total_ms': 2, 'decode_tps': 1}]
+
+        def samples(inference_count, baseline_count=0):
+            result = [dict(stable_decode=False, fully_in_inference=False, graph_kib=0,
+                           total_pss_kib=100 + i, start_epoch_ms=i * 1000,
+                           baseline_sample=True, pid=7, baseline_scope='before_model_create')
+                      for i in range(baseline_count)]
+            inference = [dict(stable_decode=True, fully_in_inference=True, graph_kib=50,
+                              total_pss_kib=200 + i, start_epoch_ms=(10 + i) * 1000)
+                         for i in range(inference_count)]
+            if baseline_count:
+                for sample in inference:
+                    sample.update(baseline_sample=False, pid=7,
+                                  baseline_scope='before_model_create')
+            result.extend(inference)
+            return result
+
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, samples(4))
+        _, five = summarize(rows, samples(5))
+        self.assertNotIn('stable_window_fallback', five)
+        no_stable = samples(5)
+        for sample in no_stable:
+            sample['stable_decode'] = False
+        _, fallback = summarize(rows, no_stable)
+        self.assertEqual(fallback['stable_window_fallback'], 'inference_samples')
+        _, with_baseline = summarize(rows, samples(5, baseline_count=5))
+        self.assertEqual(with_baseline['samples'], 10)
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, samples(4, baseline_count=8))
+        # Even if baseline rows were mislabeled as in-inference, they do not count.
+        mislabeled = samples(4, baseline_count=5)
+        for sample in mislabeled[:5]:
+            sample['fully_in_inference'] = True
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, mislabeled)
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, [])
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, samples(1))
+        zeroed = samples(5)
+        for sample in zeroed[1:]:
+            sample['total_pss_kib'] = 0
+        with self.assertRaisesRegex(ValueError, 'Insufficient memory samples'):
+            summarize(rows, zeroed)
+
+    def test_stable_window_samples_keep_existing_behavior_without_fallback_marker(self):
+        rows = [{'ttft_ms': 1, 'decode_ms': 1, 'total_ms': 2, 'decode_tps': 1}]
+        memory = [
+            dict(stable_decode=True, fully_in_inference=True, graph_kib=50,
+                 total_pss_kib=500, start_epoch_ms=1000),
+            dict(stable_decode=False, fully_in_inference=True, graph_kib=40,
+                 total_pss_kib=100, start_epoch_ms=2000),
+            dict(stable_decode=True, fully_in_inference=True, graph_kib=60,
+                 total_pss_kib=520, start_epoch_ms=3000),
+            dict(stable_decode=False, fully_in_inference=True, graph_kib=30,
+                 total_pss_kib=110, start_epoch_ms=4000),
+            dict(stable_decode=False, fully_in_inference=True, graph_kib=20,
+                 total_pss_kib=120, start_epoch_ms=5000),
+        ]
+        _, stats = summarize(rows, memory)
+        self.assertNotIn('stable_window_fallback', stats)
+        self.assertEqual(stats['stable_samples'], 2)
+        self.assertEqual(stats['total_pss_kib']['stable_median'], 510)
+        self.assertEqual(stats['total_pss_kib']['stable_min'], 500)
+        self.assertEqual(stats['total_pss_kib']['stable_max'], 520)
+        self.assertEqual(stats['total_pss_kib']['sampled_peak'], 520)
+        self.assertEqual(stats['total_pss_kib']['inference_sampled_peak'], 520)
+        self.assertEqual(stats['graph_kib']['stable_median'], 55)

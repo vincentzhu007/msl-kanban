@@ -1,0 +1,47 @@
+PID 35958
+1:freezer:/
+2:pids:/100/com.example.binrunner/app_59790
+3:cpuset:/top-app
+4:memory:/100/com.example.binrunner_20020209
+5:cpu:/top-app
+6:load:/top-app
+7:iolimit:/ionormal
+8:workingset:/
+9:dummy:/
+1797074172319721251
+
+-------------------------------[memory]-------------------------------
+
+                          Pss         Shared         Shared        Private        Private           Swap        SwapPss           Heap           Heap           Heap 
+                        Total          Clean          Dirty          Clean          Dirty          Total          Total           Size          Alloc           Free 
+                       ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB ) 
+              ------------------------------------------------------------------------------------------------------------------------------------------------------
+            GL              0              0              0              0              0              0              0              0              0              0 
+         Graph         760328              0              0              0         760328              0              0              0              0              0 
+   ark ts heap           2744          11100              0            184              0            328              5              0              0              0 
+         guard              0              0              0              0              0              0              0              0              0              0 
+   native heap         102843          46204              0          83348              0          32352            777              0              0              0 
+          .hap          13832              0              0          13832              0              0              0              0              0              0 
+AnonPage other           4947           1400              0           4352              0           6568            104              0              0              0 
+         stack            846           1100              0            296              0              0              0              0              0              0 
+           .db              0              0              0              0              0              0              0              0              0              0 
+           .so          12063          46744           4424            760           4804          28360            421              0              0              0 
+           dev              5              0            396              0              0              0              0              0              0              0 
+          .ttf              0              0              0              0              0              0              0              0              0              0 
+FilePage other             89            304              4             52              4           4432             98              0              0              0 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+         Total         899102         106852           4824         102824         765136          72040           1405              0              0              0 
+
+native heap:
+  jemalloc meta:          7502          11084              0           1996              0            560             15              0              0              0 
+  jemalloc heap:         94019          29328              0          80672              0          31540            762              0              0              0 
+       brk heap:          1296           5764              0            668              0            252              0              0              0              0 
+      musl heap:            26             28              0             12              0              0              0              0              0              0 
+
+Purgeable:
+        PurgSum:0 kB
+        PurgPin:0 kB
+
+DMA:
+            Dma:760328 kB
+1797074172896355001

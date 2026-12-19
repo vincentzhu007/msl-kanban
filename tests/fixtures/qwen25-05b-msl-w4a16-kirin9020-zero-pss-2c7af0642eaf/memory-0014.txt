@@ -1,0 +1,31 @@
+PID 8599
+1:freezer:/
+2:pids:/100/com.example.binrunner/app_59790
+3:cpuset:/top-app
+4:memory:/100/com.example.binrunner_20020209
+5:cpu:/top-app
+6:load:/top-app
+7:iolimit:/ionormal
+8:workingset:/
+9:dummy:/
+1797069938561253126
+
+-------------------------------[memory]-------------------------------
+
+                          Pss         Shared         Shared        Private        Private           Swap        SwapPss           Heap           Heap           Heap 
+                        Total          Clean          Dirty          Clean          Dirty          Total          Total           Size          Alloc           Free 
+                       ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB )         ( kB ) 
+              ------------------------------------------------------------------------------------------------------------------------------------------------------
+            GL              0              0              0              0              0              0              0              0              0              0 
+         Graph              0              0              0              0              0              0              0              0              0              0 
+FilePage other              0              0              0              0              0              0              0              0              0              0 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+         Total              0              0              0              0              0              0              0              0              0              0 
+
+Purgeable:
+        PurgSum:0 kB
+        PurgPin:0 kB
+
+DMA:
+            Dma:0 kB
+1797069938773807969
