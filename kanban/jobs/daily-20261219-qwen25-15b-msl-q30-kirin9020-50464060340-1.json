@@ -1,0 +1,16 @@
+{
+  "id": "daily-20261219-qwen25-15b-msl-q30-kirin9020-50464060340-1",
+  "date": "20261219",
+  "recipe_id": "qwen25-15b-msl-q30-kirin9020",
+  "code_commit": "836a616d76c539f30ed17b625da2caa1843493ce",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/50464060340",
+  "status": "FAILED",
+  "stage": "DEPLOY",
+  "started_at": "2026-12-19T16:16:06.906912+08:00",
+  "build_commit": "0e6a0c13d36e06914fc426f76a2c0ed0c7ce2074",
+  "build_sha256": "ed4f6d5cb9d9b7f742eb413447c7d7d319e3e160c6239d1d37194aac78b99500",
+  "device_selection": "USB",
+  "error_type": "SafeStop",
+  "reason": "任务未通过校验，未发布新的性能结果。",
+  "finished_at": "2026-12-19T16:37:17.531641+08:00"
+}
