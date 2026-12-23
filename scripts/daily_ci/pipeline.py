@@ -263,6 +263,29 @@ def daily_device(root, env, wait_seconds, prefer_usb):
         yield 'configured'
 
 
+def record_device_os(env, selection, task):
+    """Record the OS version actually running on the selected device.
+
+    Basic Daily functionality does not depend on the OS version, so a device
+    whose const.ohos.fullname differs from the configured
+    environment.device.os_version is recorded and measured instead of failing
+    PREPARE. The USB selection path already stores the probed version; doing
+    the same here keeps the fallback path consistent. An unreachable device
+    still raises DeviceOfflineError from device_output.
+    """
+    device = env['device']
+    configured = device.get('os_version')
+    actual = device_output(env, ['param', 'get', 'const.ohos.fullname'])
+    record = dict(device, selection=selection, configured_os_version=configured)
+    if actual and actual != configured:
+        print(f'WARNING: device OS {actual} differs from configured {configured}; '
+              'recording the actual version and continuing', flush=True)
+    if actual:
+        device['os_version'] = actual
+        record['os_version'] = actual
+    write_json(task / 'selected-device.json', record)
+
+
 @contextlib.contextmanager
 def usb_forward(env, remote_port):
     # A switched handset cannot take ownership of the configured phone's host port.
@@ -564,9 +587,7 @@ def run(repo, recipe_path, config, day, force=False):
         with daily_device(root / 'leases', env, config.get('device_lease_wait_seconds', 300),
                           os.environ.get('DAILY_PREFER_USB') == '1') as selection, contextlib.ExitStack() as stack:
             update(stage='PREPARE', device_selection=selection)
-            write_json(task / 'selected-device.json', dict(env['device'], selection=selection))
-            actual_os = device_output(env, ['param', 'get', 'const.ohos.fullname'])
-            require(actual_os == env['device']['os_version'], 'Device OS differs from configured environment')
+            record_device_os(env, selection, task)
             safe = requires_safe_norestart(config, recipe['id'])
             planned_port = None
             if safe:

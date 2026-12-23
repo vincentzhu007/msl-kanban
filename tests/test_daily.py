@@ -322,6 +322,115 @@ class DailyTests(unittest.TestCase):
             self.assertNotIn('模型生成失败', status.get('reason', ''))
 
 
+class DeviceOsRecordingTests(unittest.TestCase):
+    """PREPARE records the device OS version instead of requiring the configured one."""
+
+    CONFIGURED = 'OpenHarmony-6.1.1.120'
+    ACTUAL = 'OpenHarmony-7.0.0.111'
+
+    def drive(self, tmp, actual_os, prefer_usb=False):
+        repo = Path(tmp) / 'repo'
+        repo.mkdir()
+        source = Path(tmp) / 'source'
+        source.mkdir()
+        (source / 'config.json').write_text('{}')
+        (source / 'model.safetensors').write_bytes(b'weights')
+        config = json.loads((ROOT / 'config/daily-qwen25-9020.example.json').read_text())
+        root = Path(tmp) / 'archive'
+        config['archive_root'] = str(root)
+        config['model_generation'] = {
+            'mode': 'master_daily', 'source_model': str(source), 'quant_type': 'q4_0'}
+        (root / 'packages' / 'abc').mkdir(parents=True)
+        (root / 'packages' / 'abc' / 'package.tar.gz').write_bytes(b'cached')
+
+        def device_output_stub(env, command):
+            if command[-1] == 'const.ohos.fullname':
+                return actual_os
+            if command[-1] == 'const.product.model':
+                return 'PLR-AL00'
+            if command[0] == 'bm':
+                return 'com.example.binrunner:'
+            return 'PID COMM'
+
+        def prepare(repo, config, build, task, cache):
+            probe = task / 'recipe-msl'
+            probe.write_bytes(b'probe')
+            return root / 'packages' / 'abc' / 'package.tar.gz', probe
+
+        def accepted(repo, recipe, env, config, task, build, run_command, write_json):
+            model = task / 'model.msl'
+            model.write_bytes(b'.MSL' + b'accepted-model-payload')
+            return recipe, {'exporter': {'filename': 'wheel', 'sha256': 'd' * 64}}
+
+        found = {'commit': 'a' * 40, 'source_url': 'https://example.invalid/package', 'sha256': 'b' * 64}
+        with patch.dict(os.environ, {'DAILY_PREFER_USB': '1' if prefer_usb else '0'}), \
+             patch('daily_ci.pipeline.run_command'), \
+             patch('daily_ci.pipeline.subprocess.check_output',
+                   side_effect=lambda command, **kw: 'usbPhone USB Connected host\n' if command[0] == 'hdc' else 'c' * 40 + '\n'), \
+             patch('daily_ci.pipeline.subprocess.run', side_effect=FileNotFoundError('hdc')), \
+             patch('daily_ci.pipeline.discover', return_value=found), \
+             patch('daily_ci.pipeline.device_output', side_effect=device_output_stub), \
+             patch('daily_ci.pipeline.prepare_msl', side_effect=prepare), \
+             patch('daily_ci.pipeline.export_model', side_effect=accepted):
+            code = run(repo, ROOT / 'recipes/qwen25-05b-msl-w4a16-kirin9020.json', config, '20261223')
+        tasks = list((root / 'tasks').iterdir())
+        self.assertEqual(len(tasks), 1)
+        status = json.loads(next((repo / 'kanban' / 'jobs').glob('*.json')).read_text())
+        return code, tasks[0], status
+
+    def test_configured_remote_with_different_os_continues_and_records_actual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, task, status = self.drive(tmp, self.ACTUAL)
+            selected = json.loads((task / 'selected-device.json').read_text())
+            self.assertEqual(selected['selection'], 'configured')
+            self.assertEqual(selected['os_version'], self.ACTUAL)
+            self.assertEqual(selected['configured_os_version'], self.CONFIGURED)
+            # The run went past the OS check and only stopped later on the missing toolchain.
+            self.assertEqual(status['stage'], 'RECORD_TOOLCHAIN')
+            self.assertNotIn('Device OS differs', (task / 'error.txt').read_text())
+
+    def test_matching_os_is_recorded_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, task, status = self.drive(tmp, self.CONFIGURED)
+            selected = json.loads((task / 'selected-device.json').read_text())
+            self.assertEqual(selected['os_version'], self.CONFIGURED)
+            self.assertEqual(selected['configured_os_version'], self.CONFIGURED)
+            self.assertEqual(status['stage'], 'RECORD_TOOLCHAIN')
+
+    def test_record_device_os_updates_environment_and_warns_on_difference(self):
+        import io
+        from daily_ci.pipeline import record_device_os
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {'device': {'serial': '127.0.0.1:2000', 'os_version': self.CONFIGURED}}
+            with patch('daily_ci.pipeline.device_output', return_value=self.ACTUAL), \
+                 patch('sys.stdout', new_callable=io.StringIO) as out:
+                record_device_os(env, 'configured', Path(tmp))
+            self.assertEqual(env['device']['os_version'], self.ACTUAL)
+            self.assertIn('WARNING', out.getvalue())
+            self.assertIn(self.ACTUAL, out.getvalue())
+            selected = json.loads((Path(tmp) / 'selected-device.json').read_text())
+            self.assertEqual(selected, {'serial': '127.0.0.1:2000', 'os_version': self.ACTUAL,
+                                        'selection': 'configured',
+                                        'configured_os_version': self.CONFIGURED})
+
+    def test_record_device_os_still_reports_offline_device(self):
+        from daily_ci.pipeline import record_device_os
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {'device': {'serial': '127.0.0.1:2000', 'os_version': self.CONFIGURED}}
+            with patch('daily_ci.pipeline.device_output', side_effect=DeviceOfflineError('E001005')):
+                with self.assertRaises(DeviceOfflineError):
+                    record_device_os(env, 'configured', Path(tmp))
+
+    def test_usb_selection_records_actual_os_like_configured_remote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, task, status = self.drive(tmp, self.ACTUAL, prefer_usb=True)
+            selected = json.loads((task / 'selected-device.json').read_text())
+            self.assertEqual(selected['selection'], 'USB')
+            self.assertEqual(selected['serial'], 'usbPhone')
+            self.assertEqual(selected['os_version'], self.ACTUAL)
+            self.assertNotIn('Device OS differs', (task / 'error.txt').read_text())
+
+
 class DeviceOutputTests(unittest.TestCase):
     ENV = {'device': {'serial': 'device'}}
 
