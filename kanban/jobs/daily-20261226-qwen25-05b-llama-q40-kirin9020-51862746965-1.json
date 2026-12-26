@@ -1,0 +1,16 @@
+{
+  "id": "daily-20261226-qwen25-05b-llama-q40-kirin9020-51862746965-1",
+  "date": "20261226",
+  "recipe_id": "qwen25-05b-llama-q40-kirin9020",
+  "code_commit": "a86d0494dad8fe962c3dd17f6cfe7643ba6b7b13",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/51862746965",
+  "status": "FAILED",
+  "stage": "DEPLOY",
+  "started_at": "2026-12-26T08:32:11.610725+08:00",
+  "build_commit": "07822bddf80d73f1168e592c52e69caaff820f9c",
+  "build_sha256": "a16f066998e9242fd477f8176e8f3a23dcd9b61bcc30846e8521968fd197a6a8",
+  "device_selection": "USB",
+  "error_type": "RuntimeError",
+  "reason": "任务未通过校验，未发布新的性能结果。",
+  "finished_at": "2026-12-26T08:35:27.317182+08:00"
+}
