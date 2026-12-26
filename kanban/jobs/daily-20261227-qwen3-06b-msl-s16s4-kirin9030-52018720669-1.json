@@ -1,0 +1,16 @@
+{
+  "id": "daily-20261227-qwen3-06b-msl-s16s4-kirin9030-52018720669-1",
+  "date": "20261227",
+  "recipe_id": "qwen3-06b-msl-s16s4-kirin9030",
+  "code_commit": "c2e4c0f41cef76ecd11d6339f0e6af6683b59a36",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/52018720669",
+  "status": "FAILED",
+  "stage": "DEPLOY",
+  "started_at": "2026-12-27T07:44:07.492095+08:00",
+  "build_commit": "be20ba01af325ae21b0bcbc19def9279f5274dd9",
+  "build_sha256": "1f8e96b8150a6a0a8bbf12ba3823840ee67728a2241ca0dadd8fd478d83390f6",
+  "device_selection": "USB",
+  "error_type": "RuntimeError",
+  "reason": "任务未通过校验，未发布新的性能结果。",
+  "finished_at": "2026-12-27T07:50:51.859213+08:00"
+}
