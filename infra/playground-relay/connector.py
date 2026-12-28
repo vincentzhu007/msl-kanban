@@ -11,6 +11,7 @@ SPLIT = os.environ.get('PLAYGROUND_PHONE') == 'kirin9050-pro'
 if SPLIT:
     EDGE += '-9050'
 LOCAL = 'ws://127.0.0.1:18083'
+SPLIT_LOCAL = 'ws://127.0.0.1:' + str(int(os.environ.get('PLAYGROUND_SPLIT_RELAY_PORT', '18083')))
 
 
 async def forward(edge, message):
@@ -20,9 +21,10 @@ async def forward(edge, message):
         await edge.send(json.dumps({'id': request_id, 'event': event}, ensure_ascii=False))
 
     try:
-        if SPLIT and json.loads(message['request']).get('phone') != 'kirin9050-pro':
+        is_split = json.loads(message['request']).get('phone') == 'kirin9050-pro'
+        if SPLIT and not is_split:
             raise ValueError('Wrong relay')
-        async with connect(LOCAL, origin=message['origin'], proxy=None, max_size=8 << 20) as ws:
+        async with connect(SPLIT_LOCAL if is_split else LOCAL, origin=message['origin'], proxy=None, max_size=8 << 20) as ws:
             await ws.send(message['request'])
             async for event in ws:
                 await send(event)

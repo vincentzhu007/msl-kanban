@@ -10,14 +10,14 @@
 <article id="qwen35-card" class="experience-card" aria-labelledby="qwen35-name">
   <div>
     <strong id="qwen35-name">Qwen3.5-35B-A3B</strong>
-    <p>麒麟 9050 Pro · S16S2 G128 · Top-8 · DFlash</p>
+    <p>麒麟 9050 Pro · S16S2 G128 · Top-8 · DFlash · 在线版 258aa99209</p>
     <details>
       <summary>查看真机实测与输入限制</summary>
-      <p>最多输入 8,192 个 token（含模板），单次最多生成 1,024 个。输入不超过 4,096 时，预填充长度向上取整到 64 的倍数，例如 257 → 320。</p>
-      <label for="qwen35-run">真机记录 · 2026-12-28</label>
+      <p>最多输入 8,192 个 token（含模板），单次最多生成 1,024 个。每轮按输入长度加载模型，实际预填充行数见回复下方。</p>
+      <label for="qwen35-run">历史实测 · 2026-12-28 · 版本 553adc2925</label>
       <select id="qwen35-run"></select>
       <output for="qwen35-run" id="qwen35-stats"></output>
-      <p>每项为单次测量，解码包含首个间隔。代码任务开启了跟踪，数据仅供核对。</p>
+      <p>历史记录使用另一版模型包。当前版本的加载、预填充和解码数据随回复显示。</p>
     </details>
   </div>
   <button id="choose-qwen35" type="button" disabled>切换到 9050 Pro</button>

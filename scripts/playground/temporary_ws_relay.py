@@ -91,7 +91,8 @@ async def handle(ws):
 
 async def main():
     from websockets.asyncio.server import serve
-    async with serve(handle, '127.0.0.1', 18083, max_size=65536, ping_interval=20):
+    port = int(os.environ.get('PLAYGROUND_RELAY_PORT', '18083'))
+    async with serve(handle, '127.0.0.1', port, max_size=65536, ping_interval=20):
         await asyncio.Future()
 
 

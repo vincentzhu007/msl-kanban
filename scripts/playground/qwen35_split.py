@@ -57,8 +57,9 @@ def stage_prompt(device, prompt):
 def complete(args, request, generation, emit):
     """Emit UTF-8 fragments from stdout. Only stderr carries runner diagnostics."""
     with stage_prompt(args.device, request.prompt) as remote, tempfile.TemporaryFile() as log:
+        read_flag = '' if getattr(args, 'split_native_cache', False) else '--mmap-misses '
         command = (f'{args.split_long_runner} {args.model_path} --tokens {request.limit} '
-                   f'--mmap-misses --raw --prompt-file {remote}')
+                   f'{read_flag}--raw --prompt-file {remote}')
         process = generation.launch(
             [sys.executable, '-m', 'binrunner', '-t', args.device, '-p', args.port,
              'run', '--timeout', '240', command],

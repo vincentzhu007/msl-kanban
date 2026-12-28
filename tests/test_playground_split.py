@@ -111,8 +111,10 @@ class SplitTests(unittest.TestCase):
 
     def fake_runner(self, command, **options):
         self.assertEqual(command[3:8], ['-t', 'test-phone', '-p', '19000', 'run'])
-        self.assertEqual(command[-1], 'bin/runner @/bin/pack/tmp.msl --tokens 64 --mmap-misses '
-                         '--raw --prompt-file @/bin/' + self.remote)
+        expected = 'bin/runner @/bin/pack/tmp.msl --tokens 64 '
+        if not getattr(self.args, 'split_native_cache', False):
+            expected += '--mmap-misses '
+        self.assertEqual(command[-1], expected + '--raw --prompt-file @/bin/' + self.remote)
         options['stderr'].write(REPORT)
         # Split the first Chinese character across reads and retain a real final newline.
         class Fragments(io.BytesIO):
@@ -121,6 +123,11 @@ class SplitTests(unittest.TestCase):
         process = Mock(stdout=Fragments('小李🍜\n\n'.encode()))
         process.wait.return_value = process.poll.return_value = 0
         return process
+
+    def test_native_cache_uses_release_defaults(self):
+        self.args.split_native_cache = True
+        with patch('subprocess.run', self.fake_hdc), patch('subprocess.Popen', self.fake_runner):
+            self.assertIn(b'data: [DONE]', self.http(True))
 
     def test_sse_stream_and_metrics_are_separate(self):
         with patch('subprocess.run', self.fake_hdc), patch('subprocess.Popen', self.fake_runner):
