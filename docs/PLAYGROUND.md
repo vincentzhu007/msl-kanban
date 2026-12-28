@@ -142,7 +142,9 @@ scripts/playground/mslite-serve --listen-port 18095 \
 
 ### 接入公网
 
-9050 Pro 主机通过独立的出站连接接入 Pages。原有 dog 中继及其密钥保持不变。首次部署时在 `infra/playground-relay` 目录使用同一份 Worker 代码创建独立实例。为新实例单独设置随机的 `CONNECTOR_KEY`，并将相同的值保存在设备主机的受保护环境文件中。
+如果现有 dog 能直接访问 9050 Pro 网关，在 dog 的中继进程设置 `PLAYGROUND_QWEN35_SPLIT_PORT` 指向本机网关端口即可。独立中继未就绪时，Pages 会在建立访客连接时尝试原有中继。已发送的请求不会重试。
+
+当 9050 Pro 与 dog 位于不同主机时，可通过独立的出站连接接入 Pages。原有 dog 中继及其密钥保持不变。首次部署时在 `infra/playground-relay` 目录使用同一份 Worker 代码创建独立实例。为新实例单独设置随机的 `CONNECTOR_KEY`，并将相同的值保存在设备主机的受保护环境文件中。
 
 ```sh
 wrangler deploy --name msl-kanban-playground-9050
