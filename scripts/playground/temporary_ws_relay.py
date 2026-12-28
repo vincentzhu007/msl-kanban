@@ -1,10 +1,28 @@
 import asyncio, json, os, urllib.request, urllib.error
-from websockets.asyncio.server import serve
+from qwen35_split import PHONE as SPLIT_PHONE, MODEL as SPLIT_MODEL
 
 ALLOWED = {'https://msl-kanban.pages.dev', 'https://msl-kanban.vercel.app'}
 QWEN35 = 'Qwen3.5 · 3001（临时）'
 QWEN4 = 'Qwen3-4B'
 QWEN4_PORT = int(os.environ.get('PLAYGROUND_QWEN4B_PORT', '0'))
+SPLIT_PORT = int(os.environ.get('PLAYGROUND_QWEN35_SPLIT_PORT', '0'))
+
+
+def route(phone, path, body):
+    model = body.get('model') if isinstance(body, dict) else None
+    if phone == SPLIT_PHONE or model == SPLIT_MODEL:
+        if phone != SPLIT_PHONE or not SPLIT_PORT:
+            raise ValueError('Split-long service unavailable on selected phone')
+        if path == '/v1/models' and body is None:
+            return SPLIT_PORT
+        if model == SPLIT_MODEL and path in ('/v1/chat/completions', '/v1/chat/cancel'):
+            return SPLIT_PORT
+        raise ValueError('Unsupported split-long request')
+    if model == QWEN4:
+        if not QWEN4_PORT or phone != 'mate80-pro':
+            raise ValueError('Qwen3-4B unavailable on selected phone')
+        return QWEN4_PORT
+    return 8083 if model == QWEN35 else 8081
 
 
 def qwen4_registered():
@@ -30,13 +48,10 @@ async def handle(ws):
         if path.endswith('completions') and not isinstance(body, dict):
             raise ValueError('Invalid body')
         payload = json.dumps(body).encode() if body is not None else None
-        port = 8083 if isinstance(body, dict) and body.get('model') == QWEN35 else 8081
-        if isinstance(body, dict) and body.get('model') == QWEN4:
-            if not QWEN4_PORT or msg.get('phone', 'mate80-pro') != 'mate80-pro':
-                raise ValueError('Qwen3-4B unavailable on selected phone')
-            port = QWEN4_PORT
+        phone = msg.get('phone', 'mate80-pro')
+        port = route(phone, path, body)
         req = urllib.request.Request(f'http://127.0.0.1:{port}' + path, data=payload,
-            headers={'Content-Type':'application/json', 'X-Phone-Type':msg.get('phone','mate80-pro')})
+            headers={'Content-Type':'application/json', 'X-Phone-Type':phone})
         queue = asyncio.Queue(maxsize=1024)
         loop = asyncio.get_running_loop()
         def put(item):
@@ -45,10 +60,10 @@ async def handle(ws):
             try:
                 with urllib.request.urlopen(req, timeout=930) as response:
                     put({'status':response.status, 'content_type':response.headers.get('Content-Type','')})
-                    if path == '/v1/models':
+                    if path == '/v1/models' and phone != SPLIT_PHONE:
                         models = json.load(response)
                         models['data'].append({'object':'model', 'id':QWEN35, 'owned_by':'mslite', 'created':0})
-                        if msg.get('phone', 'mate80-pro') == 'mate80-pro' and qwen4_registered():
+                        if phone == 'mate80-pro' and qwen4_registered():
                             models['data'].append({'object':'model', 'id':QWEN4, 'owned_by':'mslite', 'created':0})
                         put({'data':json.dumps(models, ensure_ascii=False)})
                     else:
@@ -75,6 +90,10 @@ async def handle(ws):
         await ws.close(1011, 'Request failed')
 
 async def main():
+    from websockets.asyncio.server import serve
     async with serve(handle, '127.0.0.1', 18083, max_size=65536, ping_interval=20):
         await asyncio.Future()
-asyncio.run(main())
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

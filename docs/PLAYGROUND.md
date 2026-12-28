@@ -106,3 +106,56 @@ dog 接入两台 Mate 80 Pro。按设备分别启动 8081 和 8083 服务，两�
 8081 的启动参数使用 `--device 127.0.0.1:3001 --port 18946 --model-path @/daily-qwen3-06b-msl-s16s4-kirin9030.msl`。8083 的 `qwen35-preview.py` 默认使用上表配置，也可通过 `PLAYGROUND_HDC_TARGET` 和 `PLAYGROUND_BINRUNNER_PORT` 覆盖。公开模型 ID 中的 `3001` 是兼容旧客户端的历史别名。常驻服务持有实际目标设备的租约。
 
 换机时先确认 `hdc list targets` 的型号和固件，并核对 `hdc fport ls` 中本地 28947 到手机 18947 的归属。当前 3001 的第三方 NNRT 内存配额为 1.6 GiB，现有 35B 程序加载专家权重缓冲区时会失败。当前 3000 的配额为 3.5 GiB。恢复后在 Pages 依次验证 35B 的加载、流式聊天和卸载，以及常驻期间另一台手机的 0.6B 聊天。
+
+## Qwen3.5-35B-A3B · 麒麟 9050 Pro
+
+从 [9050 Pro 入口](https://msl-kanban.pages.dev/playground?phone=kirin9050-pro) 进入。页面发布后即可查看模型卡片和 10 条真机记录。在线对话还需要下列网关、中继和连接器。连接失败时保留实测数据并禁用发送。Mate 80 Pro 的临时常驻服务仍使用原来的模型 ID。
+
+2026-12-28 版 split-long 使用 S16S2 G128、完整 Top-8、DFlash 和 `--mmap-misses`。每次请求都根据输入和输出预算选择一对图并加载。网关按 ChatML 拼接多轮历史，追加直接回答前缀，以 `--raw --prompt-file` 传给程序。输入最多 8,192 个 token（含模板），Playground 的输出上限为 1,024 个。输入不超过 4,096 时向上取整到 64 的倍数，长输入沿用原有调度。停止生成沿用网关的请求 ID 和设备租约机制。
+
+### 已验证的文件
+
+| 文件 | SHA-256 |
+|---|---|
+| split-long 可执行文件 | `f13b793eb585cabbaf2616fbf3c9994fdd4f054961567153ca60818944c0dec6` |
+| 含 15 个补齐状态的 MSL | `553adc29253115203139e912ccd99f96a4d2487aaad039459ffb81a782f92bf9` |
+| 主机 tokenizer.json | `5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42` |
+
+卡片的快速排序记录取自该版本的 demo.raw，其余九条取自同版 validation.csv 中的 new-* 校验运行。加载时间来自 build_ms，预填充时间来自 prefill_step_ms。解码速率按首个 token 之后的间隔数除以总解码秒数计算，包含首次解码间隔。校验运行开启跟踪。实测记录与实时对话分开展示。在线回复末尾的 metrics 单独传输，后续请求只重放文本。
+
+### 启动真机网关
+
+在连接 CMM-AL10 的主机上确认 HDC 目标、BinRunner 端口归属和上述文件。实测使用 CLI 1.4.1、HAP 1.5.0，要求 HDC 可通过 `-b com.example.binrunner` 传输和删除应用文件。给该设备配置共用的租约目录。网关将完整提示词写入随机命名的文件，传输后核对 SHA-256，结束后删除。
+
+```sh
+export OHOS_HDC_SERVER_PORT="$HDC_PORT"
+hdc -s "127.0.0.1:$HDC_PORT" -t "$DEVICE" fport ls
+br -t "$DEVICE" -p "$BR_PORT" version
+scripts/playground/mslite-serve --listen-port 18095 \
+  --phone-type kirin9050-pro --device "$DEVICE" --port "$BR_PORT" \
+  --binrunner "$BINRUNNER" --lease-dir "$LEASE_DIR" \
+  --model-id Qwen3.5-35B-A3B --model-path "$MODEL_PATH" \
+  --split-long-runner "$RUNNER" --tokenizer "$TOKENIZER"
+```
+
+`RUNNER` 使用手机上的 `bin/程序名`，`MODEL_PATH` 使用 `@/bin/目录/模型.msl`。在主机上打开 `http://127.0.0.1:18095/playground.html?phone=kirin9050-pro` 可直接测试。用 257 个输入 token 和 64 个输出 token 验证时，metrics 应显示 320 行。
+
+### 接入公网
+
+如果现有 dog 能直接访问 9050 Pro 网关，在 dog 的中继进程设置 `PLAYGROUND_QWEN35_SPLIT_PORT` 指向本机网关端口即可。独立中继未就绪时，Pages 会在建立访客连接时尝试原有中继。已发送的请求不会重试。
+
+当 9050 Pro 与 dog 位于不同主机时，可通过独立的出站连接接入 Pages。原有 dog 中继及其密钥保持不变。首次部署时在 `infra/playground-relay` 目录使用同一份 Worker 代码创建独立实例。为新实例单独设置随机的 `CONNECTOR_KEY`，并将相同的值保存在设备主机的受保护环境文件中。
+
+```sh
+wrangler deploy --name msl-kanban-playground-9050
+wrangler secret put CONNECTOR_KEY --name msl-kanban-playground-9050
+```
+
+在设备主机上安装 `websockets==15.0.1`，从仓库根目录分别启动以下两个进程。只给连接器进程设置上述 `CONNECTOR_KEY`。
+
+```sh
+PLAYGROUND_QWEN35_SPLIT_PORT=18095 python3 scripts/playground/temporary_ws_relay.py
+PLAYGROUND_PHONE=kirin9050-pro python3 infra/playground-relay/connector.py
+```
+
+连接器访问 `/api/playground/connect-9050`，网页访问 `/api/playground/playground-9050`。网关与中继只监听本机回环地址。确认日志显示 `Cloudflare connector online` 后，从公网入口验证模型选择、流式回复、第二轮对话和停止生成。公网文本请求向访客开放，避免提交敏感信息。
