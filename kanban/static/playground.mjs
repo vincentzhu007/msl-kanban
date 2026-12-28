@@ -66,7 +66,43 @@ let activeGeneration = null;
 let modelState = {state:'unloaded'};
 const isQwen4B = id => id === 'Qwen3-4B' || id === 'mate80-pro/Qwen3-4B';
 let requested4B = false;
-const residentModel = () => $('models').value.startsWith('Qwen3.5') || isQwen4B($('models').value);
+const splitPhone = 'kirin9050-pro';
+const splitModel = 'Qwen3.5-35B-A3B';
+const onSplitPhone = () => $('phone').value === splitPhone;
+const residentModel = () => !onSplitPhone() && ($('models').value.startsWith('Qwen3.5') || isQwen4B($('models').value));
+// Production split-long runs, 2026-12-28. Each tuple holds the real input count,
+// physical rows, load ms, prefill step ms, decode intervals and total decode ms.
+const splitRuns = [
+  [21, 64, 9420.959, 543.207, 511, 12695.759],
+  [146, 192, 4707.578, 941.651, 63, 2561.371],
+  [257, 320, 5058.454, 736.170, 63, 2556.169],
+  [513, 576, 3393.863, 764.716, 63, 1906.196],
+  [896, 896, 4554.797, 845.932, 63, 1788.957],
+  [1025, 1088, 3129.374, 1148.978, 63, 1945.629],
+  [1920, 1920, 3339.266, 1642.314, 63, 1981.330],
+  [3840, 3840, 3172.963, 3073.539, 63, 2208.238],
+  [4002, 4032, 4220.301, 3228.396, 63, 2845.069],
+  [4096, 4096, 3212.154, 3268.632, 63, 2544.213],
+];
+function formatMetrics({input_tokens, rows, load_ms, prefill_ms, decode_tps}) {
+  const values = [];
+  if (input_tokens && rows) values.push(`输入 ${input_tokens} → ${rows} 行`);
+  if (Number.isFinite(load_ms)) values.push(`加载 ${(load_ms / 1000).toFixed(2)} 秒`);
+  if (Number.isFinite(prefill_ms)) values.push(`预填充 ${prefill_ms.toFixed(1)} 毫秒`);
+  if (Number.isFinite(decode_tps)) values.push(`解码 ${decode_tps.toFixed(2)} token/s`);
+  return values.join(' · ');
+}
+const recordedRun = $('qwen35-run');
+for (const [tokens, , , , intervals] of splitRuns) {
+  const task = tokens === 21 ? '快速排序' : '代码任务';
+  recordedRun.add(new Option(`${task} · ${tokens} 输入 / ${intervals + 1} 输出`));
+}
+recordedRun.onchange = () => {
+  const [input_tokens, rows, load_ms, prefill_ms, count, ms] = splitRuns[recordedRun.selectedIndex];
+  $('qwen35-stats').textContent = formatMetrics({input_tokens, rows, load_ms, prefill_ms, decode_tps:count * 1000 / ms});
+};
+recordedRun.onchange();
+
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('sample').textContent);
@@ -78,7 +114,8 @@ const sharedEndpoint = 'wss://msl-kanban.pages.dev/api/playground/playground';
 const hosted = location.hostname === 'msl-kanban.pages.dev' || location.hostname === 'msl-kanban.vercel.app';
 function sharedRequest(path, body, signal) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(sharedEndpoint);
+    const phone = $('phone').value;
+    const socket = new WebSocket(onSplitPhone() ? sharedEndpoint + '-9050' : sharedEndpoint);
     let controller, settled = false, ended = false;
     const stream = new ReadableStream({
       start(c) { controller = c; },
@@ -94,7 +131,7 @@ function sharedRequest(path, body, signal) {
     };
     if (signal?.aborted) { abort(); return; }
     signal?.addEventListener('abort', abort, {once:true});
-    socket.onopen = () => socket.send(JSON.stringify({path, body, phone:$('phone').value}));
+    socket.onopen = () => socket.send(JSON.stringify({path, body, phone}));
     socket.onmessage = event => {
       if (ended) return;
       try {
@@ -149,6 +186,9 @@ function controls() {
   $('clear').disabled = busy || !messages.length;
   $('start').disabled = busy || !online || !!session || preview || hosted;
   $('models').disabled = !online || busy || !!session || startingScreen;
+  const split = $('choose-qwen35');
+  split.disabled = $('phone').disabled || onSplitPhone();
+  split.textContent = !onSplitPhone() ? '切换到 9050 Pro' : online ? '已选择' : busy ? '连接中…' : '真机离线';
   const option = Array.from($('models').options).find(item => isQwen4B(item.value));
   const selected = option && $('models').value === option.value;
   const choose = $('choose-qwen4b');
@@ -195,24 +235,29 @@ async function loadModels() {
   connection('loading', '正在连接服务', '正在获取所选设备的部署模型。');
   try {
     const {data} = preview
-      ? {data: [{id:'Qwen3-4B'}, {id:'Qwen3-0.6B'}]}
+      ? {data: onSplitPhone() ? [{id:splitModel}] : [{id:'Qwen3-4B'}, {id:'Qwen3-0.6B'}]}
       : await request('/v1/models');
     if (!Array.isArray(data) || !data.length) throw Error('服务未登记模型。');
-    const scoped = data.some(m => /^(mate80-pro|mate70-pro)\//.test(m.id));
+    const scoped = data.some(m => /^(mate80-pro|mate70-pro|kirin9050-pro)\//.test(m.id));
     const prefix = $('phone').value + '/';
-    const available = scoped ? data.filter(m => m.id.startsWith(prefix)) : data;
+    // An older relay may return the Mate 80 catalog even for an unknown phone.
+    const available = data.filter(m => {
+      if (scoped && !m.id.startsWith(prefix)) return false;
+      const name = scoped ? m.id.slice(prefix.length) : m.id;
+      return onSplitPhone() ? name === splitModel : name !== splitModel;
+    });
     if (!available.length) throw Error('所选手机尚未登记部署模型。');
     $('models').replaceChildren(...available.map(m => {
       const name = scoped ? m.id.slice(prefix.length) : m.id;
       return new Option(name === 'Qwen3.5 · 3001（临时）' ? 'Qwen3.5-35B-A3B（实验性）' : name, m.id);
     }));
     online = true;
-    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
+    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : onSplitPhone() ? '每次发送时在麒麟 9050 Pro 上加载模型并直接回答，加载需要几秒钟。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
     reset();
   } catch (e) {
     online = false;
-    $('models').replaceChildren(new Option('暂无可用模型', ''));
-    connection('offline', '暂未连接模型服务', e.message + ' 可先浏览界面、编写提示词，服务就绪后点击重新连接。');
+    $('models').replaceChildren(new Option(onSplitPhone() ? splitModel + '（离线）' : '暂无可用模型', ''));
+    connection('offline', onSplitPhone() ? '麒麟 9050 Pro 暂未连接' : '暂未连接模型服务', e.message + ' 可先浏览界面、编写提示词，服务就绪后点击重新连接。');
     $('retry').hidden = false;
   } finally { busy = false; controls(); sample(); await refreshModelState(); }
 }
@@ -292,7 +337,7 @@ $('compose').onsubmit = async event => {
     typewriter = createTypewriter(answerText);
     generation.writer = typewriter;
     const reader = response.body.getReader(), decoder = new TextDecoder();
-    let buffer = '', answer = '', done = false;
+    let buffer = '', answer = '', done = false, metrics;
     while (true) {
       const chunk = await reader.read();
       if (generation.stopped) throw new DOMException('生成已停止', 'AbortError');
@@ -305,6 +350,7 @@ $('compose').onsubmit = async event => {
         if (data === '[DONE]') { done = true; continue; }
         const item = JSON.parse(data);
         if (item.error) throw Error(item.error.message);
+        if (onSplitPhone() && item.metrics) metrics = item.metrics;
         const text = item.choices?.[0]?.delta?.content || '';
         if (text) {
           $('pending').hidden = true;
@@ -318,6 +364,12 @@ $('compose').onsubmit = async event => {
     if (generation.stopPromise) await generation.stopPromise;
     if (generation.stopped) throw new DOMException('生成已停止', 'AbortError');
     if (!done) throw Error('生成中断，请重试。');
+    if (metrics) {
+      const stats = document.createElement('p');
+      stats.className = 'section-hint';
+      stats.textContent = formatMetrics(metrics);
+      answerBlock.append(stats);
+    }
     messages = [...next, {role:'assistant', content:answer}];
     $('feedback').textContent = '';
   } catch (e) {
@@ -405,6 +457,11 @@ $('stop-generation').onclick = async () => {
   await generation.stopPromise;
 };
 $('models').onchange = () => {requested4B = false; reset(); $('feedback').textContent = ''; sample(); refreshModelState();};
+$('choose-qwen35').onclick = () => {
+  $('modes').querySelector('[data-mode="chat"]').click();
+  $('phone').value = splitPhone;
+  $('phone').dispatchEvent(new Event('change'));
+};
 $('choose-qwen4b').onclick = () => {
   $('models').value = $('choose-qwen4b').value;
   $('models').dispatchEvent(new Event('change'));
@@ -476,5 +533,6 @@ for (const button of $('modes').querySelectorAll('button')) button.onclick = () 
   }
   if (session && activeMode !== 'device') release();
 };
+if (new URLSearchParams(location.search).get('phone') === splitPhone) $('phone').value = splitPhone;
 sample();
 loadModels();

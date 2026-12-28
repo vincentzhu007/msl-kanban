@@ -1,4 +1,4 @@
-"""Forward each Playground request to the existing, loopback-only dog relay."""
+"""Forward each Playground request to the loopback-only relay on the device host."""
 import asyncio
 import json
 import os
@@ -7,6 +7,9 @@ from websockets.asyncio.client import connect
 
 ORIGINS = {'https://msl-kanban.pages.dev', 'https://msl-kanban.vercel.app'}
 EDGE = 'wss://msl-kanban.pages.dev/api/playground/connect'
+SPLIT = os.environ.get('PLAYGROUND_PHONE') == 'kirin9050-pro'
+if SPLIT:
+    EDGE += '-9050'
 LOCAL = 'ws://127.0.0.1:18083'
 
 
@@ -17,6 +20,8 @@ async def forward(edge, message):
         await edge.send(json.dumps({'id': request_id, 'event': event}, ensure_ascii=False))
 
     try:
+        if SPLIT and json.loads(message['request']).get('phone') != 'kirin9050-pro':
+            raise ValueError('Wrong relay')
         async with connect(LOCAL, origin=message['origin'], proxy=None, max_size=8 << 20) as ws:
             await ws.send(message['request'])
             async for event in ws:
@@ -28,7 +33,7 @@ async def forward(edge, message):
         pass
     except Exception as exc:
         print('local relay:', type(exc).__name__, flush=True)
-    await send(json.dumps({'error': 'dog 模型中继连接中断，请重试。'}, ensure_ascii=False))
+    await send(json.dumps({'error': '模型中继连接中断，请重试。'}, ensure_ascii=False))
 
 
 async def run():

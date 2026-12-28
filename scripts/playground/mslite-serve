@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "kanban"))
 from server import BASE, Handler as KanbanHandler
 
 
+import qwen35_split
 from screen import Screen, ScreenError
 from cancellation import Generations, GenerationStopped
 
@@ -77,6 +78,13 @@ def prepare(args, body):
     raw = prompt.encode()
     tokenizer = getattr(args, 'tokenizer', None)
     input_tokens = len(tokenizer.encode(prompt, add_special_tokens=False).ids) if tokenizer else len(raw)
+    if getattr(args, 'split_long_runner', None):
+        if messages[-1]['role'] != 'user' or any(item['role'] == 'system' for item in messages[1:]):
+            raise Problem(400, '系统消息只能位于开头，请以用户消息结束。')
+        # 8192 rounded to 64 plus the Playground cap of 1024 fits the 9216 positions.
+        if input_tokens > 8192 or ((input_tokens + 63) // 64) * 64 + limit > 9216:
+            raise Problem(400, '输入超过 8,192 个 token（含模板），请缩短对话。')
+        return qwen35_split.Request(raw, limit)
     available = args.context - input_tokens
     if available < 1:
         raise Problem(400, '对话超过模型上下文长度，请清空对话后重试。')
@@ -85,18 +93,26 @@ def prepare(args, body):
     return [sys.executable, '-m', 'binrunner', '-t', args.device, '-p', args.port, 'run', command, '--timeout', '90']
 
 
-def generate(args, body):
-    command = prepare(args, body)
+def generate(args, command, generation):
+    extra = {}
+    if isinstance(command, qwen35_split.Request):
+        pieces = []
+        reason, extra['metrics'] = qwen35_split.complete(args, command, generation, pieces.append)
+        answer = ''.join(pieces)
+    else:
+        answer, reason = generate_standard(args, command)
+    return {'id': 'chatcmpl-' + uuid.uuid4().hex, 'object': 'chat.completion',
+            'created': int(time.time()), 'model': args.model_id, 'choices': [{'index': 0,
+            'message': {'role': 'assistant', 'content': answer}, 'finish_reason': reason}], **extra}
+
+
+def generate_standard(args, command):
     result = subprocess.run(command, cwd=args.binrunner,
                             capture_output=True, timeout=100)
     match = re.search(rb'^MSL_REPLY (stop|length) ([0-9a-f]*)\s*$', result.stdout, re.M)
     if result.returncode or not match or re.search(rb'exit=(?!0\b)\d+|timedOut=true', result.stdout):
         raise Problem(503, 'Device generation failed.')
-    answer = bytes.fromhex(match[2].decode()).decode()
-    return {'id': 'chatcmpl-' + uuid.uuid4().hex, 'object': 'chat.completion',
-            'created': int(time.time()), 'model': args.model_id, 'choices': [{'index': 0,
-            'message': {'role': 'assistant', 'content': answer},
-            'finish_reason': match[1].decode()}]}
+    return bytes.fromhex(match[2].decode()).decode(), match[1].decode()
 
 
 class Handler(KanbanHandler):
@@ -115,37 +131,54 @@ class Handler(KanbanHandler):
         self.send_header('Cache-Control', 'no-cache, no-transform')
         self.send_header('Connection', 'close')
         self.end_headers()
+        self.close_connection = True
+
+        def send(value):
+            self.wfile.write(('data: ' + json.dumps(value, ensure_ascii=False) + '\n\n').encode())
+            self.wfile.flush()
+
+        def emit(piece):
+            send({'choices': [{'delta': {'content': piece}, 'finish_reason': None}]})
+
+        extra = {}
+        try:
+            if isinstance(command, qwen35_split.Request):
+                reason, extra['metrics'] = qwen35_split.complete(args, command, generation, emit)
+            else:
+                reason = self.stream_standard(args, command, generation, emit)
+        except (OSError, subprocess.SubprocessError, GenerationStopped):
+            send({'error': {'message': '生成已停止。' if generation.stopped else '真机生成中断，请重试。'}})
+            return
+        send({'choices': [{'delta': {}, 'finish_reason': reason}], **extra})
+        self.wfile.write(b'data: [DONE]\n\n')
+        self.wfile.flush()
+
+    @staticmethod
+    def stream_standard(args, command, generation, emit):
         decoder = codecs.getincrementaldecoder('utf-8')()
         finished = None
         process = generation.launch(command, cwd=args.binrunner, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, bufsize=0)
-        def send(value):
-            self.wfile.write(('data: ' + json.dumps(value, ensure_ascii=False) + '\n\n').encode())
-            self.wfile.flush()
         try:
             for line in process.stdout:
                 match = re.match(rb'^MSL_PIECE ([0-9a-f]+)\s*$', line)
                 if match:
                     content = decoder.decode(bytes.fromhex(match[1].decode()))
                     if content:
-                        send({'choices': [{'delta': {'content': content}, 'finish_reason': None}]})
+                        emit(content)
                 end = re.match(rb'^MSL_REPLY (stop|length) ', line)
                 if end:
                     finished = end[1].decode()
             if process.wait(timeout=10) or not finished:
-                send({'error': {'message': 'Device generation failed.'}})
-                return
+                raise OSError('Device generation failed.')
             tail = decoder.decode(b'', final=True)
             if tail:
-                send({'choices': [{'delta': {'content': tail}, 'finish_reason': None}]})
-            send({'choices': [{'delta': {}, 'finish_reason': finished}]})
-            self.wfile.write(b'data: [DONE]\n\n')
-            self.wfile.flush()
+                emit(tail)
+            return finished
         finally:
             if process.poll() is None:
                 process.kill()
             process.wait()
-            self.close_connection = True
 
     def dispatch(self):
         args = self.server.settings
@@ -185,7 +218,7 @@ class Handler(KanbanHandler):
                     if body.get('stream', False):
                         self.stream_completion(args, command, generation)
                         return
-                    completion = generate(args, body)
+                    completion = generate(args, command, generation)
             finally:
                 self.server.slot.release()
             self.reply(200, completion)
@@ -195,7 +228,7 @@ class Handler(KanbanHandler):
             self.reply(error.code, {'error': {'message': error.message}})
         except (ValueError, RecursionError):
             self.reply(400, {'error': {'message': 'Invalid request encoding.'}})
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.SubprocessError):
             self.reply(503, {'error': {'message': 'Device connection unavailable.'}})
 
     do_POST = dispatch
@@ -211,7 +244,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('device', 'port', 'binrunner', 'model-id', 'model-path'):
         parser.add_argument('--' + name, required=True)
-    parser.add_argument('--phone-type', choices=('mate80-pro', 'mate70-pro'), default='mate80-pro')
+    parser.add_argument('--split-long-runner', help='Qwen3.5-35B-A3B runner, bin/NAME on the phone')
+    parser.add_argument('--phone-type', choices=('mate80-pro', 'mate70-pro', qwen35_split.PHONE), default='mate80-pro')
     parser.add_argument('--listen-port', type=int, default=8081)
     parser.add_argument('--lease-dir', help='Daily device lease directory shared with the runner')
     parser.add_argument('--context', type=int, default=2048)
@@ -220,6 +254,13 @@ if __name__ == '__main__':
     parser.add_argument('--bundle')
     parser.add_argument('--ability')
     args = parser.parse_args()
+    if args.split_long_runner:
+        try:
+            qwen35_split.check_config(args)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.phone_type == qwen35_split.PHONE or args.model_id == qwen35_split.MODEL:
+        parser.error('Qwen3.5-35B-A3B on Kirin 9050 Pro requires --split-long-runner.')
     if args.tokenizer:
         from tokenizers import Tokenizer
         args.tokenizer = Tokenizer.from_file(args.tokenizer)
