@@ -24,11 +24,17 @@ def git(*args, cwd=ROOT, check=True):
         if os.environ.get("GITHUB_ACTIONS") == "true":
             print(f"::add-mask::{basic}", flush=True)
         env.update(
-            GIT_CONFIG_COUNT="2",
+            # The trace pack exceeds Git's 1 MiB default. Avoid chunked POST
+            # through the runner proxy, and retry a stalled connection.
+            GIT_CONFIG_COUNT="3",
             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic " + basic,
             GIT_CONFIG_KEY_1="http.version",
             GIT_CONFIG_VALUE_1="HTTP/1.1",
+            GIT_CONFIG_KEY_2="http.postBuffer",
+            GIT_CONFIG_VALUE_2=str(224 << 20),
+            GIT_HTTP_LOW_SPEED_LIMIT="256",
+            GIT_HTTP_LOW_SPEED_TIME="90",
             GIT_TERMINAL_PROMPT="0",
         )
     return subprocess.run(["git", "-c", f"safe.directory={ROOT}", *args], cwd=cwd, env=env, check=check)
