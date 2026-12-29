@@ -148,11 +148,19 @@ class OperatorDailyTest(unittest.TestCase):
         result = read(self.board / files[1])
         self.assertEqual(result["date"], "2026-12-07")
         self.assertEqual(result["measured_date"], "2026-12-10")
+        self.assertNotIn("排序指令", result["cases"][0]["trace"]["source"])
         self.assertEqual(completed(self.board, self.day, self.build), {"MsStaticQuant"})
         self.assertEqual(self.import_case(), ([], []))
         files2, _ = self.import_case(force_id="43-2")
         self.assertNotEqual(files[1], files2[1])
         self.assertEqual(read(self.board / files[1]), result)
+
+    def test_show_generic_sort_timing_on_affected_capture(self):
+        path = self.folder / self.key / "summary.json"
+        write(path, {**read(path), "generic_sort_timing": True})
+        files, _ = self.import_case()
+        trace = read(self.board / files[1])["cases"][0]["trace"]
+        self.assertIn("排序指令按通用向量时序估算", trace["source"])
 
     def test_reject_mismatch(self):
         for name, field, value in (

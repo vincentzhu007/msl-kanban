@@ -131,8 +131,10 @@ def simulate(binary, case, output, identity):
     partial = bool(counts.get("WINDOW_LIMIT"))
     if not partial and counts.get("END") != 1:
         raise ValueError("Unfinished PipeSim stream")
-    decode(meta, traces)
     stream = traces[0]
+    # decode replaces sort instructions with generic VEC events in place.
+    generic_sort_timing = any(r["op"] in ("vbs", "vmrgsort4") for r in stream)
+    decode(meta, traces)
     cube = any(r["op"] in ("mad_s8s4", "mad_s8s8", "mad") for r in stream)
     commands, reason = dependency_window(list(source.lower(stream, mixed=cube)))
     partial = partial or bool(reason)
@@ -161,6 +163,7 @@ def simulate(binary, case, output, identity):
         vcd_gz_sha256=checksum,
         disassembly_sha256=meta["disassembly_sha256"],
         captured=len(stream),
+        generic_sort_timing=generic_sort_timing,
         stop_reason=(reason or "capture_limit")
         if window.cycles < LIMIT and partial
         else scope,

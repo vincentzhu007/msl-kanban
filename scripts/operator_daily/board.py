@@ -105,6 +105,8 @@ def public_case(key, case, folder):
         },
         "vcd": {"file": key + "/wave.vcd.gz", "sha256": sim["vcd_gz_sha256"]},
     }
+    if sim.get("generic_sort_timing"):
+        trace["source"] += "。排序指令按通用向量时序估算，尚未单独标定。"
     return {k: v for k, v in case.items() if k != "operator"} | {
         "omc_sha256": sample["omc_sha256"],
         "measured_start": sample["started"],
