@@ -1,0 +1,469 @@
+{
+  "schema_version": 1,
+  "id": "daily-20261229-58cd96aa-MsTransRopeScatterNDUpdate-kirin9030",
+  "date": "2026-12-29",
+  "operator": "MsTransRopeScatterNDUpdate",
+  "platform": "kirin9030",
+  "commit": "58cd96aa3280fc0a6dc78e40b396bb9e932599ea",
+  "daily": {
+    "release_date": "2026-12-29",
+    "commit": "58cd96aa3280fc0a6dc78e40b396bb9e932599ea",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261229/master_20261229090822_58cd96aa3280fc0a6dc78e40b396bb9e932599ea_newest/lite/ohos_aarch64/",
+    "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "archive_sha256": "43e2eb55abb328e11e76349f48f1b6d45c88e603ee06417085e1d76942e2e831",
+    "run_sha256": "de7e070bb9f552d7dde22f520739bfee11d9040c743a1a9b509684bd1fb08c6d",
+    "packaged_platforms": [
+      "kirin9020",
+      "kirin9030",
+      "kirinx90"
+    ]
+  },
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 3 次预热 + 10 次实测",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-29",
+  "driver_commit": "a50e803363ad2544426257b0588d89bc5667235b",
+  "ddk_image": "sha256:bc6ca12aea0c1db5193be768c7c89cde472754d90472f0a8b34547e94b477cc4",
+  "cases": [
+    {
+      "id": "model-0e156fc1f3d89c5b",
+      "group": "Qwen3-4B",
+      "label": "首个 Decode",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 1024,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 1,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_decode_l2048_after_prompt-kirin9030-NZ-1-1-32-8-128-128-2048-1024-1000000.0]",
+      "model_step": "首个 Decode",
+      "ut_params": {
+        "case_name": "qwen3_decode_l2048_after_prompt",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 1,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 1024,
+        "rope_theta": 1000000.0
+      },
+      "omc_sha256": "bfdff9921872c681700a56ebcbd9029635dd7c64196c5b7b773a27ff017b8a54",
+      "measured_start": "2026-12-29T13:06:47.858495+00:00",
+      "ut_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "21:04:19.711770",
+              5.0,
+              691.875
+            ],
+            [
+              "21:04:19.711770",
+              5.0,
+              581.25
+            ],
+            [
+              "21:04:19.711770",
+              5.0,
+              517.5
+            ],
+            [
+              "21:04:19.711771",
+              5.0,
+              538.2810000000001
+            ],
+            [
+              "21:04:19.711771",
+              5.0,
+              511.406
+            ],
+            [
+              "21:04:19.711771",
+              5.0,
+              497.813
+            ],
+            [
+              "21:04:19.711772",
+              5.0,
+              474.375
+            ],
+            [
+              "21:04:19.711772",
+              6.0,
+              442.812
+            ],
+            [
+              "21:04:19.711772",
+              5.0,
+              436.718
+            ],
+            [
+              "21:04:19.711772",
+              5.0,
+              432.5
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-29",
+        "platform": "kirin9030",
+        "scope": "full",
+        "cycles": 3758,
+        "lanes": {
+          "MTE2 · cubecore0": [
+            678,
+            2
+          ],
+          "MTE3 · cubecore0": [
+            583,
+            2
+          ],
+          "SCALAR · cubecore0": [
+            1723,
+            9
+          ],
+          "RVEC · veccore0": [
+            219,
+            1
+          ]
+        },
+        "kernel_sha256": "8e96fd28b2b97d11836fcc78c765a197c0034b81435093cf8cc71bb93beaafe2",
+        "tiling_sha256": "46165341840aea47400eeaa19f355b3e25aa2ad6521867f54e468b0a25520069",
+        "model_sha256": "7593fc57d350bd42cd3d696431fcec4266310b12ec6d683f254b312130051841",
+        "omc_sha256": "bfdff9921872c681700a56ebcbd9029635dd7c64196c5b7b773a27ff017b8a54",
+        "source": "同一实机 OMC · CANN 9.2.0 Kirin 9030 CAModel · VCD 波形",
+        "file": "traces/d42c4108c136d42aa23c32d352cfe19ce8eb25fa0ca35d6a8ed7bbf923141f05.json.gz",
+        "lifecycle": {
+          "file": "traces/f74a9cd5f665c7ca4dd399037fbc7a968f7313821d6868e194de2ba73e4f7b50.json.gz",
+          "sha256": "f74a9cd5f665c7ca4dd399037fbc7a968f7313821d6868e194de2ba73e4f7b50"
+        },
+        "instructions": {
+          "file": "traces/07bc5f0ba7c107341d2ad11805aeaaec30841d0cffe0683c38074f3981e7c183.json.gz",
+          "note": "同一次 CAModel 回放的指令 pop 与 retire，单位为模拟周期。",
+          "cycles": 3758,
+          "scope": "full",
+          "sha256": "07bc5f0ba7c107341d2ad11805aeaaec30841d0cffe0683c38074f3981e7c183"
+        },
+        "vcd": {
+          "file": "traces/5c50f2b76fa9fe0eb342e72adbcf191acaf2ff43256a5fc6eaa83676c52c9631.vcd.gz",
+          "sha256": "5c50f2b76fa9fe0eb342e72adbcf191acaf2ff43256a5fc6eaa83676c52c9631"
+        },
+        "sha256": "d42c4108c136d42aa23c32d352cfe19ce8eb25fa0ca35d6a8ed7bbf923141f05"
+      }
+    },
+    {
+      "id": "model-40c651f6dab25f62",
+      "group": "Qwen3-4B",
+      "label": "首个 Prefill 块",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 0,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 64,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_prefill_s64_l2048_first-kirin9030-NZ-1-64-32-8-128-128-2048-0-1000000.0]",
+      "model_step": "首个 Prefill 块",
+      "ut_params": {
+        "case_name": "qwen3_prefill_s64_l2048_first",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 64,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 0,
+        "rope_theta": 1000000.0
+      },
+      "omc_sha256": "6f91eb963ac9ad46c928fc2e926e25a65783d4d43d8da4fa5f28cdd0132813d5",
+      "measured_start": "2026-12-29T13:07:48.847339+00:00",
+      "ut_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "21:05:20.658408",
+              102.0,
+              556.875
+            ],
+            [
+              "21:05:20.658409",
+              102.0,
+              545.157
+            ],
+            [
+              "21:05:20.658409",
+              102.0,
+              543.75
+            ],
+            [
+              "21:05:20.658409",
+              104.0,
+              540.0
+            ],
+            [
+              "21:05:20.658410",
+              103.0,
+              540.625
+            ],
+            [
+              "21:05:20.658410",
+              102.0,
+              551.562
+            ],
+            [
+              "21:05:20.658410",
+              104.0,
+              546.25
+            ],
+            [
+              "21:05:20.658410",
+              104.0,
+              543.75
+            ],
+            [
+              "21:05:20.658411",
+              103.0,
+              542.6560000000001
+            ],
+            [
+              "21:05:20.658411",
+              105.0,
+              536.7180000000001
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-29",
+        "platform": "kirin9030",
+        "scope": "prefix",
+        "cycles": 32000,
+        "lanes": {
+          "MTE2 · cubecore0": [
+            21790,
+            17
+          ],
+          "MTE3 · cubecore0": [
+            15227,
+            28
+          ],
+          "SCALAR · cubecore0": [
+            17907,
+            617
+          ],
+          "RVEC · veccore0": [
+            6023,
+            24
+          ]
+        },
+        "kernel_sha256": "3c53e7fe93cf2734ecd0633a356b2e821735e5cc85fa2f7920d205ef7ed58ef2",
+        "tiling_sha256": "ef04eb169fa6a886ddc1787b4fd3ffd2e3284472c8c5d5f104a084c4f925297b",
+        "model_sha256": "7593fc57d350bd42cd3d696431fcec4266310b12ec6d683f254b312130051841",
+        "omc_sha256": "6f91eb963ac9ad46c928fc2e926e25a65783d4d43d8da4fa5f28cdd0132813d5",
+        "source": "同一实机 OMC · CANN 9.2.0 Kirin 9030 CAModel · VCD 波形",
+        "file": "traces/57f1a7c338e75f9adabdfc4dc505332a4f9f9bdf8e7558cb4157e5ef711a9078.json.gz",
+        "lifecycle": {
+          "file": "traces/1e47048dbae2f3c2b615cfd2f73058d7562cabdb6586edbcbdd78304842efff1.json.gz",
+          "sha256": "1e47048dbae2f3c2b615cfd2f73058d7562cabdb6586edbcbdd78304842efff1"
+        },
+        "instructions": {
+          "file": "traces/71feee764e2580af512335324c6d1a5ffe44728af53cefe641598e879e3928d5.json.gz",
+          "note": "同一次 CAModel 回放的指令 pop 与 retire，单位为模拟周期。",
+          "cycles": 32000,
+          "scope": "prefix",
+          "sha256": "71feee764e2580af512335324c6d1a5ffe44728af53cefe641598e879e3928d5"
+        },
+        "vcd": {
+          "file": "traces/ea24b3d1c54aace9bb85a81eff2bfab5da7ab508373868d435e951d118a5f6cf.vcd.gz",
+          "sha256": "ea24b3d1c54aace9bb85a81eff2bfab5da7ab508373868d435e951d118a5f6cf"
+        },
+        "sha256": "57f1a7c338e75f9adabdfc4dc505332a4f9f9bdf8e7558cb4157e5ef711a9078"
+      }
+    },
+    {
+      "id": "model-c2bf4f8c3283f15b",
+      "group": "Qwen3-4B",
+      "label": "第16个 Prefill 块",
+      "spec": {
+        "attrs": {
+          "batch": 1,
+          "head_dim": 128,
+          "idx": 960,
+          "kv_heads": 8,
+          "kv_len": 2048,
+          "query_heads": 32,
+          "rd": 128,
+          "rope_theta": 1000000.0,
+          "seq_len": 64,
+          "storage_layout": "NZ"
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_trans_rope_scatter_nd_update_op.py::TestTransRopeScatterNDUpdate::test_layout_case[qwen3_prefill_s64_l2048_prompt_tail-kirin9030-NZ-1-64-32-8-128-128-2048-960-1000000.0]",
+      "model_step": "第16个 Prefill 块",
+      "ut_params": {
+        "case_name": "qwen3_prefill_s64_l2048_prompt_tail",
+        "platform": "kirin9030",
+        "storage_layout": "NZ",
+        "batch": 1,
+        "seq_len": 64,
+        "query_heads": 32,
+        "kv_heads": 8,
+        "head_dim": 128,
+        "rd": 128,
+        "kv_len": 2048,
+        "idx": 960,
+        "rope_theta": 1000000.0
+      },
+      "omc_sha256": "0a7da3f14acc1cac1ce5f8ac3d55df94300b7abfecb79159c1417820b1ea7ee4",
+      "measured_start": "2026-12-29T13:09:02.320827+00:00",
+      "ut_sha256": "7e549a554402d10ab8021ddeb30b539292c0e9e4846b1fc97731c596b92e9bd9",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "21:06:34.225344",
+              101.0,
+              595.938
+            ],
+            [
+              "21:06:34.225344",
+              101.0,
+              585.938
+            ],
+            [
+              "21:06:34.225344",
+              102.0,
+              587.812
+            ],
+            [
+              "21:06:34.225345",
+              101.0,
+              586.093
+            ],
+            [
+              "21:06:34.225345",
+              101.0,
+              573.2810000000001
+            ],
+            [
+              "21:06:34.225345",
+              100.0,
+              578.75
+            ],
+            [
+              "21:06:34.225346",
+              100.0,
+              595.0
+            ],
+            [
+              "21:06:34.225346",
+              101.0,
+              571.875
+            ],
+            [
+              "21:06:34.225346",
+              101.0,
+              549.687
+            ],
+            [
+              "21:06:34.235509",
+              102.0,
+              604.844
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-29",
+        "platform": "kirin9030",
+        "scope": "prefix",
+        "cycles": 32000,
+        "lanes": {
+          "MTE2 · cubecore0": [
+            22216,
+            15
+          ],
+          "MTE3 · cubecore0": [
+            15233,
+            28
+          ],
+          "SCALAR · cubecore0": [
+            17907,
+            617
+          ],
+          "RVEC · veccore0": [
+            6023,
+            24
+          ]
+        },
+        "kernel_sha256": "2ff40eb706345d54450666c63b2f1ba50a9e58c33fc2cc690df4da388b1b9554",
+        "tiling_sha256": "ef04eb169fa6a886ddc1787b4fd3ffd2e3284472c8c5d5f104a084c4f925297b",
+        "model_sha256": "7593fc57d350bd42cd3d696431fcec4266310b12ec6d683f254b312130051841",
+        "omc_sha256": "0a7da3f14acc1cac1ce5f8ac3d55df94300b7abfecb79159c1417820b1ea7ee4",
+        "source": "同一实机 OMC · CANN 9.2.0 Kirin 9030 CAModel · VCD 波形",
+        "file": "traces/bc212977d80934261fe6f99c1fb13e7f97a64e394041146bf8a6775819bbbf23.json.gz",
+        "lifecycle": {
+          "file": "traces/0858945ff00f5b49bd56eb901bd14882c33a7bc31684baedf8db9970e19d43fe.json.gz",
+          "sha256": "0858945ff00f5b49bd56eb901bd14882c33a7bc31684baedf8db9970e19d43fe"
+        },
+        "instructions": {
+          "file": "traces/49c5f4a2ebf132ca6284cec1b1f7c92a951391e186da0552f9139ad4b3f462fb.json.gz",
+          "note": "同一次 CAModel 回放的指令 pop 与 retire，单位为模拟周期。",
+          "cycles": 32000,
+          "scope": "prefix",
+          "sha256": "49c5f4a2ebf132ca6284cec1b1f7c92a951391e186da0552f9139ad4b3f462fb"
+        },
+        "vcd": {
+          "file": "traces/45c04c4c2a42610680e97ce64b25b80e83bdce0197378e3f216e2494e11ceb2f.vcd.gz",
+          "sha256": "45c04c4c2a42610680e97ce64b25b80e83bdce0197378e3f216e2494e11ceb2f"
+        },
+        "sha256": "bc212977d80934261fe6f99c1fb13e7f97a64e394041146bf8a6775819bbbf23"
+      }
+    }
+  ]
+}

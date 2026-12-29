@@ -69,7 +69,8 @@
     },
     "MsTransRopeScatterNDUpdate": {
       "kirin9030": [
-        "runs/MsTransRopeScatterNDUpdate/kirin9030/daily-20261206-474e8cc6-MsTransRopeScatterNDUpdate-kirin9030.json"
+        "runs/MsTransRopeScatterNDUpdate/kirin9030/daily-20261206-474e8cc6-MsTransRopeScatterNDUpdate-kirin9030.json",
+        "runs/MsTransRopeScatterNDUpdate/kirin9030/daily-20261229-58cd96aa-MsTransRopeScatterNDUpdate-kirin9030.json"
       ]
     }
   },
@@ -187,9 +188,9 @@
     "MsTransRopeScatterNDUpdate": {
       "kirin9030": {
         "specs": 3,
-        "records": 3,
-        "rounds": 3,
-        "samples": 30
+        "records": 6,
+        "rounds": 6,
+        "samples": 60
       }
     }
   }
