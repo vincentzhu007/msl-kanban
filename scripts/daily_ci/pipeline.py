@@ -24,10 +24,11 @@ from recipe_ci.device_ready import awake_device
 from recipe_ci.planner import resolve, write_new
 from recipe_ci.recipe import load, digest, sha256_file, require
 from recipe_ci.results import summarize_recipe, unstable_baseline_warning
+from .env_check import EnvironmentCheckError, env_check
 from .model_export import cleanup_task_workdir, export_model, source_manifest
 from .safe_transport import (
     SAFE_TASKS, SafeTransportError, conflicting_workers, listening_tcp_ports, open_safe_session, plan_host_port,
-    read_fport_listing, requires_safe_norestart, sandbox_basename,
+    read_fport_listing, refuse_serial, requires_safe_norestart, sandbox_basename,
 )
 
 BASE_URL = 'https://repo.mindspore.cn/mindspore/mindspore-lite/version/'
@@ -269,7 +270,7 @@ def record_device_os(env, selection, task):
     Basic Daily functionality does not depend on the OS version, so a device
     whose const.ohos.fullname differs from the configured
     environment.device.os_version is recorded and measured instead of failing
-    PREPARE. The USB selection path already stores the probed version; doing
+    ENV_CHECK. The USB selection path already stores the probed version; doing
     the same here keeps the fallback path consistent. An unreachable device
     still raises DeviceOfflineError from device_output.
     """
@@ -586,17 +587,11 @@ def run(repo, recipe_path, config, day, force=False):
         update(stage='WAIT_DEVICE')
         with daily_device(root / 'leases', env, config.get('device_lease_wait_seconds', 300),
                           os.environ.get('DAILY_PREFER_USB') == '1') as selection, contextlib.ExitStack() as stack:
-            update(stage='PREPARE', device_selection=selection)
-            record_device_os(env, selection, task)
+            update(stage='ENV_CHECK', device_selection=selection)
             safe = requires_safe_norestart(config, recipe['id'])
-            planned_port = None
             if safe:
-                # Read-only. The tuple is created only after the dedup check, under this same lease.
-                planned_port = plan_host_port(
-                    env, config,
-                    listing_text=read_fport_listing(env['device']['serial'], evidence_dir=task),
-                    listeners=listening_tcp_ports(), evidence_dir=task)['host_port']
-                env['device']['port'] = str(planned_port)
+                refuse_serial(env['device']['serial'])
+            record_device_os(env, selection, task)
             device_key = completed_device_key(env['device'], safe or selection == 'USB')
             source_identity = digest(source_manifest(Path(config['model_generation']['source_model']))) if backend == 'msl' and config.get('model_generation') else None
             key = digest({'source_model': source_identity, 'build': build, 'recipe': recipe, 'code': code, 'device': device_key, 'day': day, 'model_generation': config.get('model_generation')})
@@ -607,6 +602,19 @@ def run(repo, recipe_path, config, day, force=False):
                 write_json(repo / 'kanban/data' / (result['id'] + '.json'), result)
                 update(status='SKIPPED', result_id=result['id'], stage='ARCHIVED')
                 return 0
+            if conflicting_workers(device_output(env, ['ps', '-A', '-o', 'PID,COMM'])):
+                raise EnvironmentCheckError('设备已有运行中的测试进程，未抢占设备。')
+            env_check(task, config.get('model_generation') if backend == 'msl' else None,
+                      env['device']['serial'], selection)
+            # Switching USB mode can invalidate forwards. Plan only after reconnection.
+            update(stage='PREPARE')
+            planned_port = None
+            if safe:
+                planned_port = plan_host_port(
+                    env, config,
+                    listing_text=read_fport_listing(env['device']['serial'], evidence_dir=task),
+                    listeners=listening_tcp_ports(), evidence_dir=task)['host_port']
+                env['device']['port'] = str(planned_port)
             if selection == 'USB' and not safe:
                 stack.enter_context(usb_forward(env, config.get('binrunner_device_port', 8888)))
             session = (open_safe_session(env, config, task, planned_port)
@@ -672,6 +680,10 @@ def run(repo, recipe_path, config, day, force=False):
             reason = '测试真机被其他任务占用，等待超时；未抢占设备，未执行测量。'
         elif isinstance(error, DeviceOfflineError):
             reason = '测试真机离线（hdc 无法连接），未执行测量，未发布新的性能结果。'
+        elif isinstance(error, EnvironmentCheckError):
+            reason = str(error)
+        elif status['stage'] == 'ENV_CHECK':
+            reason = '环境检查失败，请检查设备连接、解锁状态和 BinRunner 前台窗口。'
         elif status['stage'] == 'EXPORT_MODEL':
             reason = '当日 master daily 模型生成失败；未回退旧模型，完整日志保存在 dog。'
         elif status['stage'] == 'RECORD_TOOLCHAIN':

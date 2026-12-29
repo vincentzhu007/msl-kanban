@@ -158,6 +158,7 @@ class DailyTests(unittest.TestCase):
              patch('daily_ci.pipeline.subprocess.check_output', side_effect=check_output), \
              patch('daily_ci.pipeline.discover', return_value=found), \
              patch('daily_ci.pipeline.device_output', return_value='OpenHarmony-6.1.1.120'), \
+             patch('daily_ci.pipeline.env_check'), \
              patch('daily_ci.pipeline.prepare_msl', side_effect=prepare), \
              patch('daily_ci.pipeline.export_model', side_effect=export_side_effect):
             code = run(repo, ROOT / 'recipes/qwen25-05b-msl-w4a16-kirin9020.json', config, '20261128')
@@ -306,6 +307,7 @@ class DailyTests(unittest.TestCase):
                  patch('daily_ci.pipeline.subprocess.check_output', side_effect=check_output), \
                  patch('daily_ci.pipeline.discover', return_value=found), \
                  patch('daily_ci.pipeline.device_output', return_value='OpenHarmony-6.1.1.120'), \
+                 patch('daily_ci.pipeline.env_check'), \
                  patch('daily_ci.pipeline.prepare_msl', side_effect=prepare), \
                  patch('daily_ci.pipeline.export_model', side_effect=accepted), \
                  patch('daily_ci.pipeline.resolve', side_effect=RuntimeError('stop after toolchain')):
@@ -370,6 +372,7 @@ class DeviceOsRecordingTests(unittest.TestCase):
              patch('daily_ci.pipeline.subprocess.run', side_effect=FileNotFoundError('hdc')), \
              patch('daily_ci.pipeline.discover', return_value=found), \
              patch('daily_ci.pipeline.device_output', side_effect=device_output_stub), \
+             patch('daily_ci.pipeline.env_check'), \
              patch('daily_ci.pipeline.prepare_msl', side_effect=prepare), \
              patch('daily_ci.pipeline.export_model', side_effect=accepted):
             code = run(repo, ROOT / 'recipes/qwen25-05b-msl-w4a16-kirin9020.json', config, '20261223')

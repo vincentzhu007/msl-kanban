@@ -18,7 +18,7 @@ def focused_window(dump):
 
 
 @contextmanager
-def awake_device(serial):
+def awake_device(serial, *, before_launch=None):
     def shell(*args):
         return subprocess.run(['hdc', '-t', serial, 'shell', *args], check=True,
                               capture_output=True, text=True, timeout=20).stdout
@@ -38,7 +38,6 @@ def awake_device(serial):
         shell('power-shell', 'wakeup')
         time.sleep(2)
         shell('power-shell', 'timeout', '-o', '1800000')
-        keeper.start()
         focus = window()
         if focus.startswith('SCBScreenLock'):
             bounds = re.search(r'\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]', focus)
@@ -49,6 +48,9 @@ def awake_device(serial):
                   str(y + height * 85 // 100), str(x + width // 2),
                   str(y + height * 18 // 100), '600')
             time.sleep(1)
+        if before_launch:
+            before_launch(shell, window)
+        keeper.start()
         shell('aa', 'start', '-b', 'com.example.binrunner', '-a', 'EntryAbility')
         stable = 0
         for _ in range(10):
