@@ -4,6 +4,8 @@
 
 MindSpore Lite 端侧 LLM 开发者看板。看板内容包括：LLM模型评测、业界框架性能对比（llama.cpp、hisi lm_engine）、性能Profiling。
 
+[算子性能 Daily](docs/operator-daily.md) 每天北京时间 04:00 触发，支持手动指定归档日期和算子。
+
 ## 目录
 
 | 目录 | 内容 |

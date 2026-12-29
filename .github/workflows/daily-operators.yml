@@ -1,0 +1,77 @@
+name: Daily operator evaluations
+
+on:
+  schedule:
+    - cron: '0 20 * * *' # 04:00 Asia/Shanghai (UTC+8)
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Daily date YYYYMMDD (default today in Asia/Shanghai)'
+        type: string
+      operator:
+        description: Model operator
+        type: choice
+        default: all
+        options:
+          - all
+          - MsAddRmsNorm
+          - MsAttention
+          - MsCausalConv1d
+          - MsGatedDeltaRule
+          - MsLMHeadS16S4
+          - MsMatmulS16S4
+          - MsMatmulS8S4
+          - MsMatmulS8S8
+          - MsRmsNorm
+          - MsStaticQuant
+          - MsSwiGlu
+          - MsTopK
+          - MsTransRopeScatterNDUpdate
+      force:
+        description: Re-measure and archive as a new run
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-operator-evaluations
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: >-
+      github.repository == 'vincentzhu007/msl-kanban' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || (vars.DAILY_ENABLED == 'true' && vars.OPERATOR_DAILY_ENABLED == 'true'))
+    runs-on: [self-hosted, dog, msl-kanban, container]
+    timeout-minutes: 240
+    steps:
+      - name: Checkout with the pinned repository helper
+        shell: bash
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+          CHECKOUT_REPOSITORY: ${{ github.repository }}
+          CHECKOUT_REF_NAME: main
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f /.dockerenv
+          helper=$(mktemp)
+          trap 'rm -f "$helper"' EXIT
+          verify() { echo "65a056b948d2f378c97a545d51481f4f91a17858f51bfe36f2255fffab1e3b10  $helper" | sha256sum -c -; }
+          # The model workflow normally leaves a trusted copy on the same runner.
+          if ! cp scripts/ci/resilient_checkout.sh "$helper" 2>/dev/null || ! verify; then
+            curl --retry 5 --max-time 60 -fsSL "https://raw.githubusercontent.com/$CHECKOUT_REPOSITORY/$CHECKOUT_SHA/scripts/ci/resilient_checkout.sh" -o "$helper"
+            verify
+          fi
+          bash "$helper"
+      - name: Measure packaged operators and publish complete groups
+        env:
+          DAILY_DATE: ${{ inputs.date }}
+          OPERATOR: ${{ inputs.operator }}
+          FORCE: ${{ inputs.force }}
+          OPERATOR_DAILY_KEY: ${{ secrets.OPERATOR_DAILY_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+        run: python3 -u -m operator_daily.action
