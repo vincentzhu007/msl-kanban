@@ -1,11 +1,11 @@
 import {bindAutoRefresh} from '../visible-refresh.mjs';
-import {baselineItem, dimensions, seriesKey, measurement, samplePoints, versionKey, versionLabel,
+import {baselineItem, dimensions, seriesKey, isPercentMetric, measurement, samplePoints, versionKey, versionLabel,
   measuredDates, dateChoices, itemsByDate, pointX, horizontalLabels} from './trends.mjs';
 import {scaleTicks} from './chart-axis.mjs';
 import {renderModelView, selectModelStep} from './model-view.mjs';
 import {createTraceViewer} from './perfetto.mjs';
 import {createOperatorPicker} from './operator-picker.mjs';
-import {bandwidth, bandwidthBreakdown, bandwidthProfile, sizeLabel} from './bandwidth.mjs';
+import {bandwidth, bandwidthBreakdown, bandwidthProfile, cubeUtilization, sizeLabel} from './bandwidth.mjs';
 import {countLabel, filterOperators, platformCounts} from './directory.mjs';
 
 const $ = id => document.getElementById(id);
@@ -15,7 +15,7 @@ const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN', {
 const latency = value => Number.isFinite(value) ? number(value) + ' µs' : '—';
 const rate = value => value.toFixed(2) + ' GB/s';
 const percent = value => Number.isFinite(value) ? value.toFixed(2) + '%' : '—';
-const pointLabel = value => $('metric').value === 'bandwidth' ? percent(value) : latency(value);
+const pointLabel = value => isPercentMetric($('metric').value) ? percent(value) : latency(value);
 const source = '/operator-data/';
 const query = new URLSearchParams(location.search);
 const initial = Object.fromEntries(query);
@@ -270,7 +270,7 @@ function selectDate(recordId) {
   const choices = [...metric.options];
   for (const option of choices) {
     option.disabled = !stateItems.some(item => Number.isFinite(measurement(item, option.value)));
-    if (option.value === 'bandwidth') option.hidden = option.disabled;
+    if (isPercentMetric(option.value)) option.hidden = option.disabled;
   }
   const available = choices.filter(option => !option.disabled);
   metric.disabled = !available.length;
@@ -291,7 +291,7 @@ function render() {
   $('trend-context').textContent = operatorName + ' · ' + selectedItem.case.label + ' · ' + catalog.platforms[$('platform').value];
   const metric = $('metric').value;
   points = metric ? samplePoints(stateItems, axis, metric) : [];
-  $('trend-heading').textContent = metric === 'bandwidth' ? '有效带宽利用率趋势' : '耗时趋势';
+  $('trend-heading').textContent = isPercentMetric(metric) ? $('metric').selectedOptions[0].textContent + '趋势' : '耗时趋势';
   chart.setAttribute('aria-label', ($('metric').selectedOptions[0]?.textContent ?? '性能') + '折线图');
   $('trend-note').textContent = {
     day: catalog.scope === 'model-daily' ? '按 Daily 发布日排列。同一天显示最后导入的有效实测。' :
@@ -322,7 +322,7 @@ function drawChart() {
   chartText.font = '12px ' + getComputedStyle(chart).fontFamily;
   const textWidth = text => chartText.measureText(text).width;
   const scale = scaleTicks(points.map(point => point.value), $('y-scale').value);
-  const unit = $('metric').value === 'bandwidth' ? '%' : 'µs';
+  const unit = isPercentMetric($('metric').value) ? '%' : 'µs';
   const scaleLabel = scale.kind === 'log' ? '对数刻度' : '线性刻度';
   const tickLabel = label => unit === '%' ? label + '%' : label;
   const left = Math.max(32, ...scale.ticks.map(tick => Math.ceil(textWidth(tickLabel(tick.label))) + 12));
@@ -415,7 +415,10 @@ function showBandwidth(profile, stats, sdkUs, sample) {
   $('bw-time-converted').textContent = amounts.time;
   $('bw-division').textContent = amounts.total + ' ÷ ' + amounts.time;
   $('bw-rate').textContent = '≈ ' + rate(stats.effective);
-  $('bw-source').textContent = `${catalog.platforms[record.platform]} 各规格统一以 ${profile.reference} GB/s 为 100%，不随读写比例变化。利用率按必要读写量估算，无法直接反映总线忙碌时间。`;
+  const l311 = record.platform === 'kirin9030';
+  const calibration = l311 ? '单核连续读 68.04 GB/s，连续写 62.12 GB/s。' : '连续读约 72 GB/s。';
+  $('bw-calibration').href = 'https://gitcode.com/mindspore/mslite_internal/issues/62' + (l311 ? '#note_215222004' : '');
+  $('bw-source').textContent = calibration + `${catalog.platforms[record.platform]} 各规格统一以 ${profile.reference} GB/s 为 100%，不随读写比例变化。利用率按必要读写量估算，无法直接反映总线忙碌时间。`;
   $('bandwidth-dialog').showModal();
   $('bandwidth-dialog').scrollTop = 0;
 }
@@ -427,11 +430,12 @@ function renderDetail() {
   const sdkUs = sample ? sample[1] : measurement(selectedItem, 1);
   const profile = bandwidthProfile(selectedItem);
   const stats = bandwidth(profile, sdkUs);
+  const cube = cubeUtilization(selectedItem, sdkUs);
   $('detail-heading').textContent = record.date + ' · ' + versionLabel(record) + ' · ' + item.label;
   const tiles = [
     ['NPU 算子耗时', latency(sdkUs), summary],
     ['RunSync 墙钟耗时', latency(sample ? sample[2] : measurement(selectedItem, 2)), summary],
-    ['CAModel', item.trace ? number(item.trace.cycles) : '—',
+    [item.trace?.engine === 'pipesim' ? 'PipeSim 预测' : item.trace ? 'CAModel' : '流水', item.trace ? number(item.trace.cycles) : '—',
       item.trace ? (item.trace.scope === 'full' ? '完整仿真 · cycles' : '起始窗口 · cycles') : '暂无同规格流水']
   ];
   $('timing').innerHTML = tiles.map(([name, value, sub]) => (
@@ -463,7 +467,11 @@ function renderDetail() {
     check = '归档参考 SHA-256 · ' + item.golden;
   }
   const fields = [
-    ['规格', dimensions(item.spec) || item.label], ['设备 / 系统', record.device + ' · ' + record.system],
+    ['规格', dimensions(item.spec) || item.label],
+    ['有效算力利用率 · 2MNK', cube && percent(cube.percent) + ' · ' + cube.effective.toFixed(2) +
+      ' / ' + cube.reference + ' TOPS'],
+    ['仿真版本', item.trace?.engine === 'pipesim' && 'PipeSim · ' + item.trace.model_sha256.slice(0, 12)],
+    ['设备 / 系统', record.device + ' · ' + record.system],
     ['运行模式 / 协议', record.mode + ' · ' + record.protocol], [record.daily ? 'Daily 版本' : '算子源码版本', versionKey(record)],
     ['实测日期', record.measured_date],
     ['统计口径', record.statistic === 'hot-samples-median' ? '全部热样本取中位数' : '各轮中位数再取中位数'],
@@ -512,6 +520,11 @@ function showPoint(marker) {
     const sdk = point.sample ? point.sample[1] : measurement(point.item, 1);
     const profile = bandwidthProfile(point.item);
     lines.push(rate(bandwidth(profile, sdk).effective) + ' / 参考 ' + profile.reference + ' GB/s', 'NPU ' + latency(sdk));
+  }
+  if ($('metric').value === 'cube') {
+    const sdk = point.sample ? point.sample[1] : measurement(point.item, 1);
+    const cube = cubeUtilization(point.item, sdk);
+    lines.push('2MNK ÷ NPU 耗时', cube.effective.toFixed(2) + ' / ' + cube.reference + ' TOPS', latency(sdk));
   }
   if (run) lines.push(`第 ${run.round} 轮 · 第 ${point.index + 1} 个热样本 · ${point.sample[0]}`);
   tooltip.textContent = lines.join('\n');

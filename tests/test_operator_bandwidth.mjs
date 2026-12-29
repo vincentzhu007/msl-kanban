@@ -20,8 +20,8 @@ test('bandwidth uses the platform reference and SDK median, with individual run 
   const result = bandwidth(profile, 325);
   assert.equal(result.bytes, 2949120);
   assert.equal(result.effective.toFixed(2), '9.07');
-  assert.equal(profile.reference, 64);
-  assert.equal(result.percent.toFixed(2), '14.18');
+  assert.equal(profile.reference, 68);
+  assert.equal(result.percent.toFixed(2), '13.34');
   for (const axis of ['day', 'version']) {
     assert.equal(samplePoints([item], axis, 'bandwidth')[0].value, result.percent);
   }
@@ -32,7 +32,7 @@ test('bandwidth uses the platform reference and SDK median, with individual run 
 });
 
 test('the reference is fixed per platform across shapes, devices and read/write mixes', () => {
-  for (const [platform, reference] of [['kirin9030', 64], ['kirin9050', 72]]) {
+  for (const [platform, reference] of [['kirin9030', 68], ['kirin9050', 72]]) {
     for (const [M, K, N] of [[1024, 768, 768], [4096, 64, 3360], [1, 768, 768]]) {
       const candidate = {
         record: {...record, platform, device: 'test device'},
@@ -82,5 +82,20 @@ test('missing SDK time, failed accuracy and invalid or unsupported cases cannot 
   }
   for (const change of [{platform: 'kirin9020'}, {operator: 'UnknownOp'}]) {
     assert.equal(bandwidthProfile({...item, record: {...record, ...change}}), null);
+  }
+});
+
+test('CUBE uses SDK medians, only for direct projections with measured rates', () => {
+  for (const [platform, reference] of [['kirin9030', 9.83], ['kirin9050', 81.92]]) {
+    const entry = {...item, record: {...record, platform}};
+    const expected = us => 100 * (2 * 1024 * 768 * 768 / (us * 1e6)) / reference;
+    assert.equal(measurement(entry, 'cube'), expected(325));
+    assert.deepEqual(samplePoints([entry], 'run', 'cube').map(p => p.value), [expected(300), expected(350)]);
+    assert.equal(measurement({...entry, record: {...entry.record, operator: 'MsMatmulS16S4'}}, 'cube'), null);
+    const packed = {record: {...entry.record, operator: 'MsMatmulS8S4'}, case: {
+      ...item.case, ut_params: {record_bytes: 2}, spec: {...item.case.spec, attrs: {group_size: 768}},
+    }};
+    const peak = platform === 'kirin9030' ? 9.83 : 163.84;
+    assert.equal(measurement(packed, 'cube'), 100 * (2 * 1024 * 768 * 768 / (325 * 1e6)) / peak);
   }
 });

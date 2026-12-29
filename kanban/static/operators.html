@@ -74,6 +74,7 @@
         <option value="1">NPU 算子耗时</option>
         <option value="2">RunSync 墙钟耗时</option>
         <option value="bandwidth" hidden>有效带宽利用率</option>
+        <option value="cube" hidden>有效算力利用率</option>
       </select></label>
       <label>纵轴<select id="y-scale"><option value="auto">自动</option><option value="linear">线性</option><option value="log">对数</option></select></label>
     </div>
@@ -101,7 +102,7 @@
   </section>
   <section class="panel operator-trace" id="trace" hidden>
     <div class="toolbar">
-      <div><h2>CAModel 流水</h2><p id="trace-note" class="muted"></p></div>
+      <div><h2 id="trace-heading">算子流水</h2><p id="trace-note" class="muted"></p></div>
       <div id="trace-actions" class="actions">
         <select id="trace-mode" aria-label="流水轨道"></select>
         <button id="open-trace" type="button">打开 Perfetto</button>
@@ -225,6 +226,7 @@
     </details>
     <h3>平台参考带宽</h3>
     <p id="bw-source"></p>
+    <a id="bw-calibration" href="https://gitcode.com/mindspore/mslite_internal/issues/62" target="_blank" rel="noopener">查看实机标定方法与数据 ↗</a>
   </div>
 </dialog>
 <dialog class="op-dialog" id="operator-picker" aria-labelledby="operator-picker-title">

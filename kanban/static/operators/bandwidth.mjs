@@ -1,10 +1,30 @@
 import {logicalTraffic} from './traffic.mjs';
 
-// Fixed dashboard references in decimal GB/s, shared across shapes and read/write mixes.
+// Large continuous GM transfers, decimal GB/s. Keep the same numerator and
+// reference across historical and new runs. See mslite_internal issue 62.
 const platformBandwidth = new Map([
-  ['kirin9030', 64],
+  ['kirin9030', 68],
   ['kirin9050', 72],
 ]);
+
+// Only direct dense projections match the measured integer CUBE instructions.
+// In particular S16S4 decomposes its input and cannot use the S8S4 denominator.
+const cubeRates = new Map([
+  ['kirin9030', {MsMatmulS8S8: 9.83, MsMatmulS8S4: 9.83}],
+  ['kirin9050', {MsMatmulS8S8: 81.92, MsMatmulS8S4: 163.84}],
+]);
+
+export function cubeUtilization(item, sdkUs) {
+  const reference = cubeRates.get(item.record.platform)?.[item.record.operator];
+  if (!Number.isFinite(reference) || !Number.isFinite(sdkUs) || sdkUs <= 0) return null;
+  const profile = bandwidthProfile(item);
+  if (!profile) return null;
+  const {M, K, N} = profile.dimensions;
+  const operations = 2 * M * K * N;
+  if (!Number.isSafeInteger(operations) || operations <= 0) return null;
+  const effective = operations / (sdkUs * 1e6);
+  return {effective, reference, percent: 100 * effective / reference};
+}
 
 // Legacy Daily records stored the UT verdict only in the summary.
 const legacyPass = new Set([

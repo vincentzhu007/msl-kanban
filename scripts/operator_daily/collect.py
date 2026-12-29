@@ -18,6 +18,7 @@ from .common import (
     FILES,
     FIXTURE_SHA,
     IMAGE,
+    PIPESIM_SHA256,
     SOC,
     cases,
     choose,
@@ -37,7 +38,9 @@ def extract_run(archive, dest):
             item
             for item in bundle
             if item.isfile()
-            and item.name.endswith("/tool/ascendc_ops/mslite_llm_ops_kirin_ubuntu_x86_64.run")
+            and item.name.endswith(
+                "/tool/ascendc_ops/mslite_llm_ops_kirin_ubuntu_x86_64.run"
+            )
         ]
         with bundle.extractfile(member) as src, dest.open("xb") as out:
             shutil.copyfileobj(src, out)
@@ -47,7 +50,9 @@ def check_suite(path):
     tests = ElementTree.parse(path).findall(".//testcase")
     require(
         len(tests) == 1
-        and not any(tests[0].find(tag) is not None for tag in ("failure", "skipped", "error")),
+        and not any(
+            tests[0].find(tag) is not None for tag in ("failure", "skipped", "error")
+        ),
         "Device test failed or skipped",
     )
 
@@ -57,6 +62,8 @@ def run(config, day, operator, out, expected_hash):
     build = release(day)
     require(build["sha256"] == expected_hash, "Daily changed after dispatch")
     archive = download(build, out.parent / "cache")
+    pipesim = Path(config["pipesim"])
+    require(sha(pipesim) == PIPESIM_SHA256, "Unapproved PipeSim snapshot")
     fixture = Path(config["driver"])
     require(sha(fixture) == FIXTURE_SHA, "Unexpected test driver")
     check = subprocess.check_output([LAUNCHER, "check"], text=True)
@@ -78,17 +85,32 @@ def run(config, day, operator, out, expected_hash):
             )
 
     with lease(serial) as (port, free):
-        system = hdc("-t", serial, "shell", "param", "get", "const.product.software.version")
+        system = hdc(
+            "-t", serial, "shell", "param", "get", "const.product.software.version"
+        )
         require(system.startswith("SGT-AL00"), "Unknown device OS")
         root.mkdir(mode=0o700)
-        print(f"Daily {day} {build['commit'][:12]} {job} ({len(selected)} cases)", flush=True)
-        shutil.copytree(Path(__file__).parent, root / "worker", ignore=shutil.ignore_patterns("__pycache__"))
+        print(
+            f"Daily {day} {build['commit'][:12]} {job} ({len(selected)} cases)",
+            flush=True,
+        )
+        shutil.copytree(
+            Path(__file__).parent,
+            root / "worker",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         shutil.copyfile(fixture, root / "driver.tar.gz")
+        shutil.copyfile(pipesim, root / "pipesim.tar")
+        require(sha(root / "pipesim.tar") == PIPESIM_SHA256, "Corrupt PipeSim copy")
         extract_run(archive, root / "ops.run")
-        subprocess.run([LAUNCHER, "start", job, SOC, "--device"], check=True, stdin=subprocess.DEVNULL)
+        subprocess.run(
+            [LAUNCHER, "start", job, SOC, "--device"],
+            check=True,
+            stdin=subprocess.DEVNULL,
+        )
         try:
             execute("bash", "worker/setup.sh", log="install.log")
-            execute("--cann", "bash", "worker/compile.sh", log="compile.log")
+            execute("tar", "xf", "pipesim.tar", "-C", "worker", log="install.log")
             package = {
                 "archive_sha256": sha(archive),
                 "run_sha256": sha(root / "ops.run"),
@@ -117,12 +139,15 @@ def run(config, day, operator, out, expected_hash):
                         raise RuntimeError("Device contention")
                     folder = root / "results" / key
                     check_suite(folder / "suite.xml")
-                    execute("--cann", "python3", "worker/replay.py", key, log=key + ".log")
+                    execute("python3", "-B", "worker/replay.py", key, log=key + ".log")
                     evidence = read(folder / "capture.json")
                     trace = read(folder / "export/summary.json")
                     validate_sample(case, evidence, trace)
                     for name in FILES:
-                        require((folder / "export" / name).stat().st_size > 0, "Missing trace")
+                        require(
+                            (folder / "export" / name).stat().st_size > 0,
+                            "Missing trace",
+                        )
                     shutil.copytree(folder / "export", out / key)
                     write(out / key / "capture.json", evidence)
                     print("pass", key, trace["cycles"], flush=True)
@@ -134,9 +159,17 @@ def run(config, day, operator, out, expected_hash):
             print("Finished", flush=True)
         finally:
             try:
-                execute("chown", "-R", f"{os.getuid()}:{os.getgid()}", "/work", log="cleanup.log")
+                execute(
+                    "chown",
+                    "-R",
+                    f"{os.getuid()}:{os.getgid()}",
+                    "/work",
+                    log="cleanup.log",
+                )
             finally:
-                subprocess.run([LAUNCHER, "stop", job], check=True, stdin=subprocess.DEVNULL)
+                subprocess.run(
+                    [LAUNCHER, "stop", job], check=True, stdin=subprocess.DEVNULL
+                )
             if root.is_dir() and root.stat().st_uid == os.getuid():
                 shutil.rmtree(root)
 

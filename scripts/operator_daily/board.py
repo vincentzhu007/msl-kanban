@@ -24,6 +24,10 @@ def completed(board, day, build):
                 data["date"].replace("-", "") == day
                 and data["commit"] == build["commit"]
                 and data["daily"]["archive_sha256"] == build["sha256"]
+                and data["cases"]
+                and all(
+                    c.get("trace", {}).get("engine") == "pipesim" for c in data["cases"]
+                )
             ):
                 done.add(op)
     return done
@@ -38,25 +42,43 @@ def check_trace(folder, sim):
         meta = doc["otherData"]
         require(
             meta["vcd_sha256"] == digest
+            and meta["engine"] == "pipesim"
+            and meta["ticks_per_us"] == sim["ticks_per_us"]
+            and meta["kernel_sha256"] == sim["kernel_sha256"]
+            and meta["model_sha256"] == sim["model_sha256"]
             and meta["cycles"] == sim["cycles"]
             and meta["scope"] == sim["scope"]
             and doc["traceEvents"],
             "Mismatched trace",
         )
-        signals = {e.get("cat") for e in doc["traceEvents"]}
-        expected = {
-            "busy.json.gz": {"camodel.busy"},
-            "signals.json.gz": {"camodel.busy", "camodel.pop", "camodel.retire"},
-            "instructions.json.gz": {"pop", "retire"},
-        }
-        require(expected[name] <= signals, "Missing CAModel events")
+        spans = [e for e in doc["traceEvents"] if e["ph"] == "X"]
+        allowed = (
+            {"service", "wait"}
+            if name == "instructions.json.gz"
+            else {"pipesim.service"}
+        )
+        if name == "signals.json.gz":
+            allowed.add("pipesim.wait")
+        require(
+            any(e["cat"].endswith("service") for e in spans)
+            and all(
+                e["cat"] in allowed
+                and e["ts"] >= 0
+                and e["dur"] > 0
+                and (e["ts"] + e["dur"]) * sim["ticks_per_us"] <= sim["cycles"] + 1e-5
+                for e in spans
+            ),
+            "Invalid PipeSim intervals",
+        )
 
 
 def public_case(key, case, folder):
     sample, sim = read(folder / "capture.json"), read(folder / "summary.json")
     validate_sample(case, sample, sim)
     check_trace(folder, sim)
-    measured = datetime.fromisoformat(sample["started"]).astimezone(ZONE).date().isoformat()
+    measured = (
+        datetime.fromisoformat(sample["started"]).astimezone(ZONE).date().isoformat()
+    )
     trace = {
         "date": measured,
         "platform": SOC,
@@ -67,12 +89,17 @@ def public_case(key, case, folder):
         "tiling_sha256": sim["tiling_sha256"],
         "model_sha256": sim["model_sha256"],
         "omc_sha256": sample["omc_sha256"],
-        "source": "同一实机 OMC · CANN 9.2.0 Kirin 9030 CAModel · VCD 波形",
+        "engine": sim["engine"],
+        "frontend": sim["frontend"],
+        "ticks_per_us": sim["ticks_per_us"],
+        "stop_reason": sim["stop_reason"],
+        "disassembly_sha256": sim["disassembly_sha256"],
+        "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
         "file": key + "/busy.json.gz",
         "lifecycle": {"file": key + "/signals.json.gz"},
         "instructions": {
             "file": key + "/instructions.json.gz",
-            "note": "同一次 CAModel 回放的指令 pop 与 retire，单位为模拟周期。",
+            "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
             "cycles": sim["cycles"],
             "scope": sim["scope"],
         },
@@ -94,7 +121,10 @@ def stage(board, folder, day, build, operator, *, force_id=None):
     with TemporaryDirectory() as tmp:
         path = Path(tmp)
         extract_run(download(build, path), path / "ops.run")
-        require(sha(path / "ops.run") == daily["run_sha256"], "Daily .run differs from official package")
+        require(
+            sha(path / "ops.run") == daily["run_sha256"],
+            "Daily .run differs from official package",
+        )
     selected = choose(operator, cases(board))
     done = completed(board, day, build) if not force_id else set()
     missing = []
@@ -102,7 +132,11 @@ def stage(board, folder, day, build, operator, *, force_id=None):
     paths = []
     for op in sorted({c["operator"] for c in selected.values()} - done):
         group = {k: c for k, c in selected.items() if c["operator"] == op}
-        absent = [c["id"] for k, c in group.items() if not (folder / k / "capture.json").is_file()]
+        absent = [
+            c["id"]
+            for k, c in group.items()
+            if not (folder / k / "capture.json").is_file()
+        ]
         if absent:
             missing.append(op + " " + ", ".join(absent))
             continue
@@ -140,6 +174,12 @@ def stage(board, folder, day, build, operator, *, force_id=None):
             for c in result["cases"]:
                 trace = c["trace"]
                 paths.extend(
-                    t["file"] for t in (trace, trace["vcd"], trace["lifecycle"], trace["instructions"])
+                    t["file"]
+                    for t in (
+                        trace,
+                        trace["vcd"],
+                        trace["lifecycle"],
+                        trace["instructions"],
+                    )
                 )
     return paths, missing

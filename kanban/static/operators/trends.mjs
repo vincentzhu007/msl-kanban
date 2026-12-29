@@ -1,4 +1,4 @@
-import {bandwidth, bandwidthProfile} from './bandwidth.mjs';
+import {bandwidth, bandwidthProfile, cubeUtilization} from './bandwidth.mjs';
 
 export function versionKey(record) {
   return record.commit ?? record.source_sha256;
@@ -21,13 +21,16 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+export const isPercentMetric = metric => metric === 'bandwidth' || metric === 'cube';
+
 function metricValue(item, metric, value) {
+  if (metric === 'cube') return cubeUtilization(item, value)?.percent ?? null;
   if (metric === 'bandwidth') return bandwidth(bandwidthProfile(item), value)?.percent ?? null;
   return value;
 }
 
 export function measurement(item, metric) {
-  const column = metric === 'bandwidth' ? 1 : metric;
+  const column = isPercentMetric(metric) ? 1 : metric;
   const rounds = item.case.runs;
   const samples = rounds.map(run => run.hot.map(sample => sample[column]));
   const value = median(item.record.statistic === 'hot-samples-median' ? samples.flat() : samples.map(median));
@@ -36,7 +39,7 @@ export function measurement(item, metric) {
 
 export function samplePoints(items, axis, metric) {
   if (axis === 'run') {
-    const column = metric === 'bandwidth' ? 1 : metric;
+    const column = isPercentMetric(metric) ? 1 : metric;
     return items.flatMap(item => item.case.runs.flatMap(run => run.hot.map((sample, index) => ({
       value: metricValue(item, metric, sample[column]), item, run, sample, index
     })))).filter(point => Number.isFinite(point.value)).sort((a, b) => (

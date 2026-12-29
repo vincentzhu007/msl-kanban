@@ -79,6 +79,7 @@ export function createTraceViewer($, dataRoot, escape) {
       '-' + mode.value + (file.endsWith('.gz') ? '.json.gz' : '.json');
     openButton.disabled = false;
     status.textContent = mode.value === 'instructions' && trace.instructions?.note ? trace.instructions.note :
+      trace.engine === 'pipesim' ? 'SERVICE 表示预测执行区间，WAIT 表示等待依赖的区间。' :
       mode.value === 'lifecycle' ? 'pop 和 retire 轨道位于对应流水的 BUSY 下方。' : '';
   }
 
@@ -170,14 +171,18 @@ export function createTraceViewer($, dataRoot, escape) {
       label = title;
       close();
       $('trace-actions').hidden = !trace;
+      const pipeSim = trace?.engine === 'pipesim';
+      const activity = pipeSim ? 'SERVICE' : 'BUSY';
+      $('trace-heading').textContent = (pipeSim ? 'PipeSim 预测' : trace ? 'CAModel ' : '算子') + '流水';
       $('trace-source').textContent = trace?.source ?? '';
       $('trace-note').textContent = trace ? [
         platforms[trace.platform] ?? trace.platform, trace.date,
-        trace.scope === 'full' ? '完整仿真' : '起始窗口', trace.cycles.toLocaleString('zh-CN') + ' cycles'
+        trace.scope === 'full' ? '完整仿真' : '起始窗口', trace.cycles.toLocaleString('zh-CN') + ' cycles',
+        trace.stop_reason === 'overlapping_set' ? '事件编号再次使用，截取至首次重叠前' : ''
       ].filter(Boolean).join(' · ') : '该次运行没有归档流水。';
       $('trace-lanes').innerHTML = trace ? Object.entries(trace.lanes ?? {}).map(([unit, [busy, count]]) =>
-        `<div title="${escape(busy)} BUSY cycles · ${escape(count)} 个区间">${escape(unit)}
-        <strong>${(100 * busy / trace.cycles).toFixed(1)}% BUSY</strong></div>`
+        `<div title="${escape(busy)} ${activity} cycles · ${escape(count)} 个区间">${escape(unit)}
+        <strong>${(100 * busy / trace.cycles).toFixed(1)}% ${activity}</strong></div>`
       ).join('') : '';
       status.textContent = '';
       const vcd = $('download-vcd');
@@ -187,9 +192,9 @@ export function createTraceViewer($, dataRoot, escape) {
         vcd.download = title.replace(/[\/:*?"<>|]/g, '-') + '.vcd.gz';
       } else vcd.removeAttribute('href');
       if (!trace) return;
-      mode.replaceChildren(...(trace.lifecycle ? [new Option('BUSY + pop / retire', 'lifecycle')] : []),
-        new Option('仅 BUSY', 'busy'),
-        ...(trace.instructions ? [new Option('原始指令时间线', 'instructions')] : []));
+      mode.replaceChildren(...(trace.lifecycle ? [new Option(pipeSim ? '执行 + 等待' : 'BUSY + pop / retire', 'lifecycle')] : []),
+        new Option(pipeSim ? '仅执行' : '仅 BUSY', 'busy'),
+        ...(trace.instructions ? [new Option(pipeSim ? '指令时间线 · PC' : '原始指令时间线', 'instructions')] : []));
       updateControls();
     }
   };

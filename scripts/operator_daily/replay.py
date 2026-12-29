@@ -3,13 +3,9 @@
 import hashlib
 import json
 import math
-import os
 import re
-import signal
 import struct
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -17,8 +13,6 @@ import onnx
 from onnx import numpy_helper
 
 ROOT = Path("/work")
-
-LIMIT = 32000
 
 
 def digest(p):
@@ -75,7 +69,11 @@ def launch(folder):
         if not sh or size != 64 or not num or length > len(blob) - i:
             continue
         elf = blob[i : i + length]
-        symbols = set(re.findall(rb"te_" + op.lower().encode() + rb"_gen_\w+?__kernel\d+(?=\x00)", elf))
+        symbols = set(
+            re.findall(
+                rb"te_" + op.lower().encode() + rb"_gen_\w+?__kernel\d+(?=\x00)", elf
+            )
+        )
         if symbols:
             (symbol,) = symbols
             candidate.append((elf, symbol.decode()))
@@ -91,8 +89,11 @@ def launch(folder):
     (node,) = [n for n in graph.node if n.op_type == op]
     tensors = {t.name: t for t in graph.initializer}
     inp = {t.name: (folder / f) for t, f in zip(graph.input, cap["inputs"])}
-    infos = {t.name: t.type.tensor_type for t in [*graph.input, *graph.output, *graph.value_info]}
-    arguments = []
+    infos = {
+        t.name: t.type.tensor_type
+        for t in [*graph.input, *graph.output, *graph.value_info]
+    }
+    args = {"inputs": [], "outputs": []}
     data = out / "data"
     data.mkdir(exist_ok=True)
     for side, names in [("inputs", node.input), ("outputs", node.output)]:
@@ -117,37 +118,11 @@ def launch(folder):
                         f.truncate(math.prod(shape) * dt.itemsize)
             if math.prod(shape) * dt.itemsize != path.stat().st_size:
                 raise ValueError((name, shape, dt, path.stat().st_size))
-            arguments.append(path)
+            spec = {"bytes": path.stat().st_size}
+            if side == "inputs":
+                spec["file"] = str(path)
+            args[side].append(spec)
     (out / "tiling.bin").write_bytes(tile)
-    with (out / "workspace.bin").open("wb") as f:
-        f.truncate(workspace)
-    lib = ROOT / "sim"
-    log_dir = out / "log"
-    log_dir.mkdir(exist_ok=True)
-    conf = out / "model/conf"
-    conf.mkdir(parents=True, exist_ok=True)
-    (conf / "modelVersion.txt").write_text("CAModelKirin9030")
-    wave = lib / "camodel_log/core0_wave.vcd"
-    wave.unlink(missing_ok=True)
-    env = dict(
-        os.environ,
-        LD_LIBRARY_PATH=str(lib) + ":" + os.environ.get("LD_LIBRARY_PATH", ""),
-        CAMODEL_LOG_PATH=str(log_dir),
-        LD_PRELOAD=str(ROOT / "trace.so"),
-        ASCEND_GLOBAL_LOG_LEVEL="3",
-        ASCEND_SLOG_PRINT_TO_STDOUT="1",
-    )
-    args = [
-        "stdbuf",
-        "-oL",
-        "-eL",
-        ROOT / "launch",
-        symbol,
-        str(blocks),
-        *arguments,
-        out / "workspace.bin",
-        out / "tiling.bin",
-    ]
     ident = {
         "operator": op,
         "nodeid": cap["nodeid"],
@@ -158,48 +133,28 @@ def launch(folder):
         "block_dim": blocks,
         "tiling_sha256": hashlib.sha256(tile).hexdigest(),
     }
-    (out / "identity.json").write_text(json.dumps(ident))
+    from pipesim_trace import simulate
 
-    with (out / "runtime.log").open("w") as log:
-        p = subprocess.Popen(
-            args, cwd=out, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
-        )
-        started = time.monotonic()
-        prefix = False
-        while p.poll() is None:
-            with (out / "runtime.log").open("rb") as stream:
-                stream.seek(max(0, stream.seek(0, 2) - 131072))
-                ticks = re.findall(rb"tick\s*:\s*(\d+)", stream.read())
-            if ticks and int(ticks[-1]) >= LIMIT + 4000:
-                prefix = True
-                break
-            if time.monotonic() - started > 120:
-                break
-            time.sleep(0.2)
-        if p.poll() is None:
-            os.killpg(p.pid, signal.SIGTERM)
-            try:
-                p.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.wait()
-
-    runtime = (out / "runtime.log").read_text(errors="replace")
-    finish = re.findall(r"task finish total tick:\s*(\d+)", runtime)
-    if "chosenModel: CAModelKirin9030" not in runtime or (not prefix and (p.returncode or not finish)):
-        raise RuntimeError("CAModel launch failed, see runtime.log")
-    full = bool(finish) and p.returncode == 0 and int(finish[-1]) <= LIMIT
-    cycles = int(finish[-1]) if full else LIMIT
-    data = dict(
-        **ident,
-        scope="full" if full else "prefix",
-        cycles=cycles,
-        model_sha256=digest(lib / "libpem_davinci.so"),
+    ident["model_sha256"] = digest(ROOT / "pipesim.tar")
+    case = dict(
+        **args,
+        entry=symbol,
+        tiling=tile,
+        tiling_key=key,
+        block_dim=blocks,
+        workspace_bytes=workspace,
+        elf_sha256=ident["kernel_sha256"],
+        tiling_sha256=ident["tiling_sha256"],
     )
-    from waveform import export
-
-    export(data, wave, log_dir, folder / "export")
-    print(op, cycles, data["scope"], flush=True)
+    result = simulate(out / "kernel.o", case, folder / "export", ident)
+    print(
+        op,
+        "PipeSim",
+        result["cycles"],
+        result["scope"],
+        result["stop_reason"],
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
