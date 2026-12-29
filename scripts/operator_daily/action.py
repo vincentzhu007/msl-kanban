@@ -17,7 +17,7 @@ ROOT = BOARD.parents[1]
 
 def git(*args, cwd=ROOT, check=True):
     env = os.environ.copy()
-    env.pop("OPERATOR_DAILY_KEY", None)
+    env.pop("ACTIONS_ID_TOKEN_REQUEST_TOKEN", None)
     token = env.pop("GITHUB_TOKEN", None)
     if token and args[0] in ("push", "fetch"):
         basic = base64.b64encode(("x-access-token:" + token).encode()).decode()

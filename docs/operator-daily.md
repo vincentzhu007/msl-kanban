@@ -19,9 +19,9 @@
 
 ## 采集机部署
 
-GitHub Runner 只负责调度与发布。宿主机采集服务监听 `127.0.0.1:28739`，只接受带签名的固定参数，不提供执行任意命令或上传脚本的入口。Runner 沿用 host 网络，无需 Docker socket。更新采集脚本后，在无活动任务时单独部署审核过的副本。服务不自动执行远端提交的代码。
+GitHub Runner 只负责调度与发布。宿主机采集服务监听 `127.0.0.1:28739`，通过 TLS 接收固定参数，并用 [GitHub Actions OIDC](https://docs.github.com/en/actions/reference/security/oidc) 校验请求身份，不提供执行任意命令或上传脚本的入口。Runner 沿用 host 网络，无需 Docker socket。更新采集脚本后，在无活动任务时单独部署审核过的副本。服务不自动执行远端提交的代码。
 
-1. 在采集账户的私有目录建立 `worker/`、`results/`。将此仓库的 `scripts/` 和 `kanban/operator-data/` 放入 worker。后者只需要 models.json 和初始 20261206 的 9030 规格记录。使用 Python 3.10 以上、hdc、已签名的 BinRunner 1.5.x 和已核验的 kirin-ddk。镜像摘要见 common.py。
+1. 在采集账户的私有目录建立 `worker/`、`results/`。将此仓库的 `scripts/` 和 `kanban/operator-data/` 放入 worker。后者只需要 models.json 和初始 20261206 的 9030 规格记录。使用 Python 3.10 以上、PyJWT（含 cryptography）、curl、hdc、已签名的 BinRunner 1.5.x 和已核验的 kirin-ddk。镜像摘要见 common.py。
 2. 在 mslite_internal 的模型 UT 版本导出以下测试驱动。校验摘要必须与 common.py 一致。驱动包仅保存在采集机。
 
 ```bash
@@ -30,7 +30,7 @@ git archive --format=tar.gz -o driver.tar.gz a50e803363ad2544426257b0588d89bc566
 sha256sum driver.tar.gz
 ```
 
-3. 在私有目录保存 `local.json`，字段 `driver` 为上述包的绝对路径，`serial` 为专用 USB 设备号。在同目录生成权限 0600 的 `key`，内容为 32 字节随机数的 64 位十六进制字符串。通过仓库 Secrets 保存同一值为 `OPERATOR_DAILY_KEY`。该值仅供采集服务鉴权，发布使用 Actions 短期令牌。
+3. 在私有目录保存 `local.json`，字段 `driver` 为上述包的绝对路径，`serial` 为专用 USB 设备号。在同目录生成仅供回环地址使用的 TLS 私钥 `bridge.key` 和证书 `bridge.crt`（包含 IP SAN 127.0.0.1），私钥权限设为 0600。仓库变量 `OPERATOR_DAILY_CERT` 保存公开证书 PEM，证书过期前同步轮换。宿主机取 GitHub 公钥验证短期令牌，限制仓库、工作流、事件、main 分支和本次请求。发布由 Actions 使用短期令牌完成。
 4. 由宿主机用户进程管理器运行 `bash worker/scripts/operator_daily/serve.sh`，脚本使用 flock 防止多实例。手动试跑一个算子并检查结果，再开启定时开关。
 
 维护者可按 Actions 运行编号和尝试次数在采集机 `results/<run>-<attempt>.log` 和同名子目录查看每个规格的日志。目录中的设备日志不公开。任务完成后释放转发并清理本轮容器和临时编译目录。

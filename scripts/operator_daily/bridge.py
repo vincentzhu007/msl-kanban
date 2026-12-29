@@ -5,19 +5,22 @@ operator, the official archive digest and an invocation number cross this bounda
 """
 
 import argparse
-import hmac
+import hashlib
 import io
 import json
 import os
 import re
-import secrets
+import ssl
 import subprocess
 import sys
 import time
 import zipfile
-from http.client import HTTPConnection
+from http.client import HTTPSConnection
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request as TokenRequest
+from urllib.request import urlopen
 
 from operator_bench import require
 
@@ -66,8 +69,56 @@ def unpack(payload, selected, folder):
                 f.write(z.read(name))
 
 
-def sign(secret, nonce, data):
-    return hmac.digest(secret, nonce.encode() + b"\n" + data, "sha256").hex()
+ISSUER = "https://token.actions.githubusercontent.com"
+REPO = "vincentzhu007/msl-kanban"
+WORKFLOW = REPO + "/.github/workflows/daily-operators.yml@refs/heads/main"
+
+
+def audience(data):
+    return "msl-kanban-operators-" + hashlib.sha256(data).hexdigest()
+
+
+def identity_token(data):
+    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    url += ("&" if "?" in url else "?") + urlencode({"audience": audience(data)})
+    token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+    with urlopen(TokenRequest(url, headers={"Authorization": "Bearer " + token}), timeout=30) as response:
+        return json.load(response)["value"]
+
+
+def authorize(root, token, data):
+    # Only the host needs PyJWT. The runner receives no host-side signing key.
+    import jwt
+
+    kid = jwt.get_unverified_header(token)["kid"]
+    cache = root / "jwks.json"
+    keys = json.loads(cache.read_text())["keys"] if cache.is_file() else []
+    if not any(k["kid"] == kid for k in keys) or time.time() - cache.stat().st_mtime > 21600:
+        raw = subprocess.check_output(
+            ["curl", "-fsS", "--retry", "2", "--max-time", "12", ISSUER + "/.well-known/jwks"]
+        )
+        keys = json.loads(raw)["keys"]
+        cache.write_bytes(raw)
+    (key,) = [k for k in keys if k["kid"] == kid and k["kty"] == "RSA"]
+    public = jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(key))
+    claims = jwt.decode(
+        token,
+        public,
+        algorithms=["RS256"],
+        audience=audience(data),
+        issuer=ISSUER,
+        options={"require": ["exp", "nbf", "iat"]},
+        leeway=30,
+    )
+    require(
+        claims["repository"] == REPO
+        and str(claims["repository_id"]) == "1435871104"
+        and claims["workflow_ref"] == WORKFLOW
+        and claims["ref"] == "refs/heads/main"
+        and claims["event_name"] in ("workflow_dispatch", "schedule")
+        and str(claims["run_id"]) + "-" + str(claims["run_attempt"]) == json.loads(data)["run"],
+        "Unexpected Actions identity",
+    )
 
 
 class Collector(HTTPServer):
@@ -125,12 +176,12 @@ class Request(BaseHTTPRequestHandler):
         if self.path != "/v1/collect" or not 0 < size <= 512:
             return self.send_error(400)
         data = self.rfile.read(size)
-        nonce = self.headers.get("X-Request", "")
-        if (
-            not re.fullmatch(r"[0-9]{10}-[a-f0-9]{24}", nonce)
-            or abs(time.time() - int(nonce[:10])) > 90
-            or not hmac.compare_digest(self.headers.get("X-Tag", ""), sign(self.server.secret, nonce, data))
-        ):
+        try:
+            auth = self.headers.get("Authorization", "")
+            require(auth.startswith("Bearer "), "Missing identity")
+            authorize(self.server.root, auth[7:], data)
+        except Exception as exc:
+            print("Unauthorized", type(exc).__name__, flush=True)
             return self.send_error(403)
         try:
             status, payload = self.server.poll(json.loads(data))
@@ -138,33 +189,35 @@ class Request(BaseHTTPRequestHandler):
             return self.send_error(400)
         self.send_response(status)
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("X-Tag", sign(self.server.secret, f"{nonce}/{status}", payload))
         self.end_headers()
         self.wfile.write(payload)
 
 
 def fetch(job, dest):
     selected = validate_request(job)
-    secret = os.environ["OPERATOR_DAILY_KEY"].strip().encode()
-    require(len(secret) == 64, "Missing host authentication")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=os.environ["OPERATOR_DAILY_CERT"])
     data = json.dumps(job).encode()
     previous = None
+    refresh = 0
+    failures = 0
     while True:
-        nonce = str(int(time.time())) + "-" + secrets.token_hex(12)
-        conn = HTTPConnection(*ADDRESS, timeout=90)
+        conn = HTTPSConnection(*ADDRESS, timeout=90, context=context)
         try:
-            conn.request(
-                "POST", "/v1/collect", data, {"X-Request": nonce, "X-Tag": sign(secret, nonce, data)}
-            )
+            if time.monotonic() >= refresh:
+                token = identity_token(data)
+                refresh = time.monotonic() + 150
+            conn.request("POST", "/v1/collect", data, {"Authorization": "Bearer " + token})
             response = conn.getresponse()
             payload = response.read(MAX_BYTES + 1)
-            require(
-                len(payload) <= MAX_BYTES
-                and hmac.compare_digest(
-                    response.getheader("X-Tag", ""), sign(secret, f"{nonce}/{response.status}", payload)
-                ),
-                "Invalid host response",
-            )
+            require(len(payload) <= MAX_BYTES, "Excessive collection size")
+            failures = 0
+        except OSError:
+            failures += 1
+            if failures >= 4:
+                raise
+            time.sleep(10)
+            continue
         finally:
             conn.close()
         if response.status == 200:
@@ -184,7 +237,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with Collector(ADDRESS, Request) as server:
         server.root = args.root.resolve()
-        server.secret = (server.root / "key").read_bytes().strip()
-        require(len(server.secret) == 64, "Missing key")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(server.root / "bridge.crt", server.root / "bridge.key")
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
         (server.root / "results").mkdir(exist_ok=True)
         server.serve_forever()
