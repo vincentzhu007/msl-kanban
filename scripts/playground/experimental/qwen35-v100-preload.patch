@@ -1,0 +1,260 @@
+--- /dev/null
++++ b/tools/qwen35_moe/playground.h
+@@ -0,0 +1,54 @@
++// Copyright 2026 Huawei Technologies Co., Ltd
++// Licensed under the Apache License, Version 2.0.
++#pragma once
++#include <chrono>
++#include <condition_variable>
++#include <cstdio>
++#include <fstream>
++#include <mutex>
++#include <thread>
++
++namespace playground {
++// Linux accounts for some shared buffers in both views. Never sum them.
++class Memory {
++ public:
++  Memory() : worker_([this] {
++    std::unique_lock<std::mutex> lock(mu_);
++    while (!stop_) {
++      if (wake_.wait_for(lock, std::chrono::milliseconds(400)) == std::cv_status::timeout && !idle_) Sample();
++    }
++  }) {}
++  ~Memory() {
++    {
++      std::lock_guard<std::mutex> lock(mu_);
++      stop_ = true;
++      wake_.notify_one();
++    }
++    worker_.join();
++  }
++  void Phase(const char *phase, bool idle = false) {
++    std::lock_guard<std::mutex> lock(mu_);
++    phase_ = phase;
++    idle_ = idle;
++    Sample();
++  }
++ private:
++  void Sample() const {
++    FILE *status = std::fopen("/proc/self/status", "r");
++    if (!status) return;
++    char line[256];
++    size_t rss = 0, peak = 0;
++    while (std::fgets(line, sizeof(line), status)) {
++      if (std::sscanf(line, "VmRSS: %zu", &rss) == 1) break;
++      std::sscanf(line, "VmHWM: %zu", &peak);
++    }
++    std::fclose(status);
++    if (rss) std::fprintf(stderr, "[pg-memory] %s %zu %zu\n", phase_, rss, peak);
++  }
++  std::mutex mu_;
++  std::condition_variable wake_;
++  bool stop_ = false, idle_ = false;
++  const char *phase_ = "load";
++  std::thread worker_;
++};
++}  // namespace playground
+--- a/tools/qwen35_moe/runner.cc
++++ b/tools/qwen35_moe/runner.cc
+@@ -17,10 +17,12 @@
+ namespace mslite_llm::qwen35 {
+ void ConfigureOne(size_t, size_t);
+ bool OpenOne(const char *, size_t, size_t, size_t, size_t, bool);
++void BindPrompt(size_t);
+ void ActivateOne();
+ void StopOne();
+ }  // namespace mslite_llm::qwen35
+ // One request per process. The executor reassigns prefill storage during decode.
++#include "playground.h"
+ #include <sched.h>
+ #include <sys/prctl.h>
+ #include <algorithm>
+@@ -61,8 +63,9 @@
+ }
+
+ struct Options {
+-  std::string path, prompt;
++  std::string path, prompt, wait;
+   int count = 256;
++  size_t blocks = 0;
+   const char *map_policy = nullptr;
+   bool raw = false, audit = false, trace = false;
+ };
+@@ -92,6 +95,11 @@
+       opt->audit = true;
+     } else if (flag == "--tokens" && i + 1 < argc) {
+       if (!ParseCount(argv[++i], &opt->count)) return false;
++    } else if (flag == "--playground-wait" && i + 2 < argc) {
++      opt->wait = argv[++i];
++      const std::string blocks = argv[++i];
++      if (blocks.size() != 1 || blocks[0] < '0' || blocks[0] > '8') return false;
++      opt->blocks = blocks[0] - '0';
+     } else if (flag == "--prompt-file" && i + 1 < argc && opt->prompt.empty()) {
+       std::ifstream input(argv[++i], std::ios::binary);
+       if (!input) return false;
+@@ -106,6 +114,11 @@
+       return false;
+     }
+   }
++  if (!opt->wait.empty()) {
++    const auto name = opt->wait.substr(opt->wait.find_last_of('/') + 1);
++    return opt->raw && opt->prompt.empty() && name.size() == 39 && name.compare(0, 3, "pg-") == 0 &&
++           name.compare(35, 4, ".job") == 0 && name.find_first_not_of("0123456789abcdef", 3) == 35;
++  }
+   return !opt->prompt.empty() && opt->prompt.find('\0') == std::string::npos;
+ }
+
+@@ -144,7 +157,8 @@
+   }
+ }
+
+-int Generate(const Options &opt) {
++int Generate(Options opt) {
++  playground::Memory memory;
+   const auto load = Clock::now();
+   std::string error, encoding;
+   GraphManifest manifest;
+@@ -174,7 +188,8 @@
+   const auto &pkg = *resources.package_reader;
+   const auto *short_pf = pkg.Lookup("kirin/short_prefill.omc");
+   const auto *short_dc = pkg.Lookup("kirin/short_decode.omc");
+-  const bool compact = short_pf && short_dc && ids.size() <= 1024 &&
++  const bool waiting = !opt.wait.empty();
++  const bool compact = !opt.blocks && short_pf && short_dc && ids.size() <= 1024 &&
+                        ids.size() + opt.count + 15 <= 1536 &&
+                        (ids.size() <= 256 || opt.count <= 1024);
+   const auto *prefill = compact ? short_pf : pkg.Lookup("kirin/prefill.omc");
+@@ -184,14 +199,54 @@
+       !qwen35::OpenOne(opt.path.c_str(), prefill->offset, prefill->size, decode->offset, decode->size, compact))
+     return Error("expected the matching prefill and decode graph package");
+   std::fprintf(stderr, "[layout] target=%d draft=%d\n", compact ? 2048 : 9216, compact ? 1536 : 9216);
+-  qwen35::ConfigureOne(ids.size(), opt.count);
+-  if (!qwen35::RegisterKirinMoe(ids.size(), opt.count, opt.audit, opt.trace, &error)) return Error(error);
++  // Zero selects compact. For long prompts reserve whole S1024 blocks and
++  // the largest web output budget, so decode never borrows live KV slots.
++  const size_t capacity = waiting ? std::max<size_t>(1, opt.blocks) * 1024 : ids.size();
++  if (waiting && !opt.blocks && !compact) return Error("missing compact graph");
++  // Above 4096 the aligned and unaligned schedules differ. Prepare the latter.
++  const size_t planned = waiting && opt.blocks > 4 ? capacity - 1 : capacity;
++  const int budget = waiting ? 1024 : opt.count;
++  qwen35::ConfigureOne(planned, budget);
++  if (!qwen35::RegisterKirinMoe(planned, budget, opt.audit, opt.trace, &error)) return Error(error);
+   pipeline::Pipeline pipeline;
+   if (pipeline.Compile({&manifest, &resources, 0}) != MSLLM_SUCCESS) return Error("MODEL_LOAD");
+   const auto ready = Clock::now();
+   const auto encode_ms = Elapsed(start, encoded);
+   std::fprintf(stderr, "[load] build_ms=%.3f\n[llm_diag] tokens=%zu encode_ms=%.3f do_sample=false\n",
+                Elapsed(load, ready) - encode_ms, ids.size(), encode_ms);
++  if (waiting) {
++    memory.Phase("ready", true);
++    std::fprintf(stderr, "[pg-ready] rows=%zu\n", capacity);
++    // The gateway publishes the marker only after verifying the upload.
++    std::ifstream input;
++    while (Clock::now() - ready < std::chrono::seconds(90)) {
++      if (std::ifstream(opt.wait + ".stop")) {
++        if (!std::remove((opt.wait + ".stop").c_str())) std::fprintf(stderr, "[pg-retired]\n");
++        return 0;
++      }
++      if (std::ifstream(opt.wait + ".go")) {
++        input.open(opt.wait, std::ios::binary);
++        if (!input) return Error("missing job");
++        break;
++      }
++      std::this_thread::sleep_for(std::chrono::milliseconds(40));
++    }
++    if (!input.is_open()) return 0;
++    // Remove the directory entries before processing. The open descriptor stays valid.
++    if (!std::remove((opt.wait + ".go").c_str()) && !std::remove(opt.wait.c_str()))
++      std::fprintf(stderr, "[pg-consumed]\n");
++    std::string limit;
++    if (!std::getline(input, limit)) return Error("missing limit");
++    if (!ParseCount(limit, &opt.count) || opt.count > 1024) return Error("invalid limit");
++    prompt.assign(std::istreambuf_iterator<char>(input), {});
++    if (input.bad() || prompt.empty() || prompt.size() > 131072) return Error("invalid prompt");
++    ids = encoder.Encode(prompt);
++    if (ids.empty() || ids.size() > planned || ids.size() <= capacity - 1024 ||
++        (compact && ids.size() + opt.count + 15 > 1536)) return Error("prompt does not fit");
++    qwen35::BindPrompt(ids.size());
++    std::fprintf(stderr, "[pg-input] tokens=%zu\n", ids.size());
++  }
++  memory.Phase("prefill");
+   auto t0 = Clock::now();
+   // BinRunner's entry thread can have less stack than a speculative
+   // verification round needs. Keep model construction on the caller and
+@@ -214,6 +269,7 @@
+     int32_t token = GreedyArgMax(output.logits, output.logits_size);
+     std::fprintf(stderr, "[llm_diag] prefill_step_ms=%.3f sample_ms=%.3f first_tok=%d\n", Elapsed(before, submitted),
+                  Elapsed(submitted), token);
++    memory.Phase("decode");
+     const auto &stops = manifest.generation.stop_token_ids;
+     std::vector<int32_t> generated;
+     generated.reserve(opt.count);
+@@ -239,6 +295,7 @@
+   int result = 1;
+   std::thread worker([&] { result = generate(); });
+   worker.join();
++  memory.Phase("done", true);
+   return result;
+ }
+ }  // namespace
+--- a/src/backend/qwen35_moe/kirin_moe.cc
++++ b/src/backend/qwen35_moe/kirin_moe.cc
+@@ -15,6 +15,7 @@
+ #include "paged_backend.h"
+
+ namespace mslite_llm::qwen35 {
++size_t PromptLength();
+ namespace {
+ constexpr int kVocab = 248320;
+ constexpr int kCapacity = 9216;
+@@ -210,7 +211,8 @@
+   }
+   MSLlmStatus Reset() override { return engine_.Reset(); }
+   MSLlmStatus Run(size_t gear) override {
+-    if (gear >= prompt_.size() || length_ <= 0 || size_t(length_) != (prompt_[gear] ? tokens_ : 1))
++    if (gear >= prompt_.size() || length_ <= 0 || size_t(length_) > tokens_ ||
++        size_t(length_) != (prompt_[gear] ? PromptLength() : 1))
+       return MSLLM_ERROR_INVALID_ARGS;
+     input_.input_ids.assign(ids_.begin(), ids_.begin() + length_);
+     auto status = prompt_[gear] ? engine_.Prefill(input_, &output_) : engine_.Decode(input_, &output_);
+--- a/src/backend/qwen35_moe/runtime.inc
++++ b/src/backend/qwen35_moe/runtime.inc
+@@ -446,13 +446,16 @@
+     Layout();
+     ctrl = static_cast<uint32_t *>(native.Input("one", "ctrl").data);
+     prompt_ctrl = ctrl;
++    size_t shared_bytes = 0;
+     ExternalInputHandles shared;
+     for (size_t i = 0; i < data.size(); ++i) {
+       auto name = "mem" + std::to_string(i);
+       void *handle = native.InputHandle("one", name);
+       if (!handle) return false;
+       shared.emplace(name, handle);
+-    }
++      shared_bytes += native.Input("one", name).bytes;
++    }
++    fprintf(stderr, "[pg-slabs] bytes=%zu\n", shared_bytes);
+     graph_offset = decode_offset;
+     graph_length = decode_size;
+     auto decode_inputs = inputs;
+@@ -677,6 +680,9 @@
+   unified->Configure(n);
+   unified->end_limit = ((n + 1023) / 1024) * 1024 + outputs;
+ }
++// The runner checks that the prompt fits the compiled block schedule.
++void BindPrompt(size_t n) { unified->tokens = n; }
++size_t PromptLength() { return unified->tokens; }
+ void ActivateOne() {
+   if (unified->pad_repeat)
+     fprintf(stderr, "[split] preload padding chunks=%d launches=%d\n",
+--- a/src/backend/qwen35_moe/s4_stream_engine.h
++++ b/src/backend/qwen35_moe/s4_stream_engine.h
+@@ -598,6 +598,7 @@
+             pin_layers_ = 37;
+             const double pms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tp0).count();
+             const int tot_exp = 512 + 37 * pin_exp_per_l + uniform_full_layers_ * cold_exp_per_l;
++            std::fprintf(stderr, "[pg-experts] records=%d\n", tot_exp);
+             if (mslite_llm::RuntimeDiagnosticsEnabled()) {
+               std::fprintf(stderr,
+                            "[S2-Pin-UniformHot] preloaded L0+L1->DMA[0..511] + 37x%d hot + %dx%d head-cold->l2_data_ "

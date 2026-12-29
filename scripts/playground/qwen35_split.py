@@ -20,6 +20,7 @@ BIN = 'data/storage/el2/base/haps/entry/files/bin'
 class Request:
     prompt: bytes
     limit: int
+    tokens: int = 0
 
 
 def check_config(args):
@@ -33,9 +34,9 @@ def check_config(args):
 
 
 @contextmanager
-def stage_prompt(device, prompt):
+def stage_prompt(device, prompt, job=None, consumed=None):
     # The runner reads a file. No visitor text enters HDC shell or BinRunner arguments.
-    name = f'pg-{uuid.uuid4().hex}.txt'
+    name = job or f'pg-{uuid.uuid4().hex}.txt'
     hdc = ['hdc', '-t', device]
     shell = hdc + ['shell', '-b', BUNDLE]
     with tempfile.TemporaryDirectory() as folder:
@@ -44,14 +45,36 @@ def stage_prompt(device, prompt):
         try:
             subprocess.run(hdc + ['file', 'send', '-b', BUNDLE, str(local), f'{BIN}/{name}'],
                            capture_output=True, timeout=30, check=True)
-            result = subprocess.run(shell + [f'cd {BIN} && sha256sum {name}'],
+            digest = hashlib.sha256(prompt).hexdigest()
+            verify = f'sha256sum {name}'
+            if job:
+                # The native waiter only opens the payload after the checksum passes.
+                verify = f"echo '{digest}  {name}' | sha256sum -c - && touch {name}.go && echo READY"
+            result = subprocess.run(shell + [f'cd {BIN} && {verify}'],
                                     capture_output=True, timeout=10, check=True, text=True)
-            if result.stdout.split() != [hashlib.sha256(prompt).hexdigest(), name]:
+            expected = [name + ':', 'OK', 'READY'] if job else [digest, name]
+            if result.stdout.split() != expected:
                 raise OSError('Prompt transfer failed')
             yield '@/bin/' + name
         finally:
-            subprocess.run(shell + [f'cd {BIN} && rm -f {name}'],
-                           capture_output=True, timeout=10, check=True)
+            if not consumed or not consumed():
+                cleanup = f'{name}.go {name}' if job else name
+                subprocess.run(shell + [f'cd {BIN} && rm -f {cleanup}'],
+                               capture_output=True, timeout=10, check=True)
+
+
+def stream_text(output, emit):
+    decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+    # The runner adds a final newline when it flushes the tokenizer.
+    tail = ''
+    with output:
+        while chunk := output.read(4096):
+            text = tail + decoder.decode(chunk)
+            tail = '\n' if text.endswith('\n') else ''
+            if piece := text.removesuffix('\n'):
+                emit(piece)
+        if piece := (tail + decoder.decode(b'', final=True)).removesuffix('\n'):
+            emit(piece)
 
 
 def complete(args, request, generation, emit):
@@ -65,17 +88,7 @@ def complete(args, request, generation, emit):
              'run', '--timeout', '240', command],
             cwd=args.binrunner, stdout=subprocess.PIPE, stderr=log, bufsize=0)
         try:
-            decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
-            # The runner adds a final newline when it flushes the tokenizer.
-            tail = ''
-            with process.stdout as output:
-                while chunk := output.read(4096):
-                    text = tail + decoder.decode(chunk)
-                    tail = '\n' if text.endswith('\n') else ''
-                    if piece := text.removesuffix('\n'):
-                        emit(piece)
-                if piece := (tail + decoder.decode(b'', final=True)).removesuffix('\n'):
-                    emit(piece)
+            stream_text(process.stdout, emit)
             code = process.wait(timeout=10)
         finally:
             if process.poll() is None:
@@ -96,6 +109,9 @@ def read_report(code, stats):
     decode = re.search(rb'^\[stats\] decode: (\d+) tokens, total (\d+\.\d+) ms', stats, re.M)
     if manifest:
         metrics.update(input_tokens=int(manifest[1]), rows=int(manifest[2]))
+    actual = re.search(rb'^\[pg-input\] tokens=(\d+)', stats, re.M)
+    if actual:
+        metrics['input_tokens'] = int(actual[1])
     if load:
         metrics['load_ms'] = float(load[1])
     if prefill:

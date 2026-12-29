@@ -109,7 +109,7 @@ dog 接入两台 Mate 80 Pro。按设备分别启动 8081 和 8083 服务，两�
 
 ## Qwen3.5-35B-A3B · 麒麟 9050 Pro
 
-[9050 Pro 在线对话](https://msl-kanban.pages.dev/playground?phone=kirin9050-pro) 使用 v100 发布目录 `/opt/qwen35-35b-a3b-kirin9050pro` 中的 S16S2 G128、完整 Top-8、DFlash v6 版本。网关按 ChatML 拼接多轮历史，追加直接回答前缀，通过 `--raw --prompt-file` 传给程序。每轮按上下文重新加载，最多输入 8,192 个 token（含模板），网页最多输出 1,024 个。回复下方显示本轮的设备统计，只有首个输出 token 时没有 Decode 速度。
+[9050 Pro 在线对话](https://msl-kanban.pages.dev/playground?phone=kirin9050-pro) 使用 v100 发布目录 `/opt/qwen35-35b-a3b-kirin9050pro` 中的 S16S2 G128、完整 Top-8、DFlash v6 版本。网关按 ChatML 拼接多轮历史，追加直接回答前缀，以原始文本文件传给程序。每轮按完整历史预填充，最多输入 8,192 个 token（含模板），网页最多输出 1,024 个。回复下方显示本轮的设备统计，只有首个输出 token 时没有 Decode 速度。
 
 ### 在线发布件
 
@@ -147,6 +147,35 @@ scripts/playground/mslite-serve --listen-port 18095 \
 ```
 
 `RUNNER` 使用手机上的 `bin/程序名`，`MODEL_PATH` 使用 `@/bin/目录/模型.msl`。在主机上打开 `http://127.0.0.1:18095/playground.html?phone=kirin9050-pro` 可直接测试。验收时检查流结束标记和 metrics 中的实际输入、物理行数及耗时。
+
+### 模型与专家预加载
+
+Pages 仅发布网页。要在真机上启用预加载和实时内存，设备主机也需要更新 9050 Pro 的程序、网关和专用中继。原有的共享连接器及 Cloudflare 路由可继续使用。请先确认设备空闲并取得共用租约。
+
+1. 复制 v100 发布件对应的 `lite_llm` 源码目录。该版本的基础提交为 `855ab0c6b23d39aff6f4e2e7301fb8f1c8ea430d`，已应用发布时的运行时补丁。使用同一份工具链、securec 和 SiLU 表。只编译手机程序，继续使用上表的 MSL 和 tokenizer。
+2. 在仓库根目录执行以下命令。将 `LITE_COPY` 指向复制后的目录，`OUT` 指向独立构建目录。示例中的上传路径按程序内容命名，保留原程序以便回退。
+
+```sh
+PATCH="$PWD/scripts/playground/experimental/qwen35-v100-preload.patch"
+(cd "$LITE_COPY" && git apply --check "$PATCH" && git apply "$PATCH")
+mslite-env python "$LITE_COPY/tools/qwen35_moe/build.py" "$OUT" \
+  --securec "$SECUREC" --silu-dir "$SILU_DIR" -j 10
+SHA=$(sha256sum "$OUT/qwen35" | cut -d' ' -f1)
+NAME="qpg$(printf %.16s "$SHA")"
+BIN=data/storage/el2/base/haps/entry/files/bin
+hdc -t "$DEVICE" file send -b com.example.binrunner "$OUT/qwen35" "$BIN/$NAME"
+hdc -t "$DEVICE" shell -b com.example.binrunner "cd $BIN && sha256sum $NAME"
+printf '%s  %s\n' "$SHA" "$NAME"
+```
+
+3. 核对两端 SHA-256。本次 9050 Pro 验证的构建为 `4cd3d65a4b778b6c06826a718161921f371e11b30561f674cdcf390a9cc22a81`。设置 `RUNNER="bin/$NAME"`，在上节网关命令中保留 `--split-native-cache` 并追加 `--split-preload`。重启网关和专用中继，沿用各自的端口及环境。回退时换回原程序，移除 `--split-preload`。
+4. 检查 `GET /v1/models` 返回的模型同时包含 `preload: true` 和 `memory: true`。在 9050 Pro 页面检查就绪状态、首轮生成时的 RSS 曲线、下一轮预加载和历史问答。旧网关继续按需加载，页面只展示明确标注的 v100 真机样例及本轮可用耗时。
+
+网页进入对话或每轮成功结束后调用 `POST /v1/model/load`，仅传模型名和下一轮的规格提示 `blocks`。0 表示紧凑图，1 到 8 表示长图的 S1024 块数。网关根据上轮输入、输出和 32 个 token 的预留量预测，发送后按实际分词数和输出上限校验。规格不匹配、超过 4,096 且对齐 1,024 的输入或超时均走原有按需加载路径，保留全部历史。预加载过程不执行虚拟对话。等待期间可直接发送。一次最多有一个待用进程，原生进程就绪后等待 90 秒，网关预留 10 秒传输时间。解码会回收预填充缓冲区，所以每个进程只接收一个请求，不跨轮复用 KV。
+
+发布件的 `StreamExpertEngine` 按原有热度顺序加载前两层、各层热专家和选定层的其余专家。编译阶段调用 `retiring.Prime()` 检查并刷新文件页，随后预热驻留的预填充会话。就绪信息使用实际加载的专家记录数及刷新后的缺页字节数。紧凑图实测 6,400 条，长图 5,632 条。刷新结果是当时的采样，系统仍可能回收文件页。
+
+运行时约每 400 毫秒及阶段切换时读取手机进程的 `VmRSS` 和 `VmHWM`，按 KiB 返回。共享缓冲区按预填充和解码实际复用的 mem 张量字节数统计，与 RSS 可能重叠。两项均不能代表整机占用。SSE 通过独立 `memory` 事件传递采样，传输可能合并多个样本。页面显示的首段等待从点击发送起算，包含网络和未完成的准备时间。设备的预加载耗时可能与用户输入重叠，不能再次加到首段等待时间上。
 
 ### 接入公网
 

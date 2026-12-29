@@ -1,3 +1,4 @@
+import {memoryPanel} from './playground-memory.mjs';
 const $ = id => document.getElementById(id);
 const preview = document.body.hasAttribute('data-preview');
 const markdown = window.markdownit({html:false, linkify:false, breaks:true});
@@ -68,6 +69,7 @@ const isQwen4B = id => id === 'Qwen3-4B' || id === 'mate80-pro/Qwen3-4B';
 let requested4B = false;
 const splitPhone = 'kirin9050-pro';
 const splitModel = 'Qwen3.5-35B-A3B';
+const footprint = memoryPanel($, blocks => request('/v1/model/load', {model:splitModel, blocks}));
 const onSplitPhone = () => $('phone').value === splitPhone;
 const residentModel = () => !onSplitPhone() && ($('models').value.startsWith('Qwen3.5') || isQwen4B($('models').value));
 // Production split-long runs, 2026-12-28. Each tuple holds the real input count,
@@ -84,12 +86,14 @@ const splitRuns = [
   [4002, 4032, 4220.301, 3228.396, 63, 2845.069],
   [4096, 4096, 3212.154, 3268.632, 63, 2544.213],
 ];
-function formatMetrics({input_tokens, rows, load_ms, prefill_ms, decode_tps}) {
+function formatMetrics({input_tokens, rows, load_ms, prefill_ms, decode_tps, preloaded, memory, first_ms}) {
   const values = [];
+  if (Number.isFinite(first_ms)) values.push(`首段等待 ${(first_ms / 1000).toFixed(2)} 秒`);
   if (input_tokens && rows) values.push(`输入 ${input_tokens} → ${rows} 行`);
-  if (Number.isFinite(load_ms)) values.push(`加载 ${(load_ms / 1000).toFixed(2)} 秒`);
+  if (Number.isFinite(load_ms)) values.push(`${preloaded ? "预加载" : "加载"} ${(load_ms / 1000).toFixed(2)} 秒`);
   if (Number.isFinite(prefill_ms)) values.push(`预填充 ${prefill_ms.toFixed(1)} 毫秒`);
   if (Number.isFinite(decode_tps)) values.push(`解码 ${decode_tps.toFixed(2)} token/s`);
+  if (memory?.peak_kib > 0) values.push(`峰值 RSS ${(memory.peak_kib / 2 ** 20).toFixed(2)} GiB`);
   return values.join(' · ');
 }
 const recordedRun = $('qwen35-run');
@@ -112,10 +116,30 @@ $('copy').onclick = async () => {
 // Both hosted Playgrounds use the Cloudflare Pages WebSocket endpoint.
 const sharedEndpoint = 'wss://msl-kanban.pages.dev/api/playground/playground';
 const hosted = location.hostname === 'msl-kanban.pages.dev' || location.hostname === 'msl-kanban.vercel.app';
+// The relay permits one request per socket. Negotiate the next connection
+// while the user is composing, without transmitting a draft or starting a job.
+let spare, spareTimeout;
+function closeSpare() {
+  clearTimeout(spareTimeout);
+  spare?.close();
+  spare = null;
+}
+function prepareSocket() {
+  if (!hosted || !online || busy || preview || !onSplitPhone() || document.hidden || spare) return;
+  const socket = new WebSocket(sharedEndpoint + '-9050');
+  spare = socket;
+  socket.onclose = () => { if (spare === socket) spare = null; };
+  spareTimeout = setTimeout(closeSpare, 30000);
+}
+$('prompt').addEventListener('focus', prepareSocket);
+$('prompt').addEventListener('input', prepareSocket);
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeSpare(); });
 function sharedRequest(path, body, signal) {
   return new Promise((resolve, reject) => {
     const phone = $('phone').value;
-    const socket = new WebSocket(onSplitPhone() ? sharedEndpoint + '-9050' : sharedEndpoint);
+    const reuse = onSplitPhone() && path === '/v1/chat/completions' && spare && spare.readyState <= WebSocket.OPEN;
+    const socket = reuse ? spare : new WebSocket(onSplitPhone() ? sharedEndpoint + '-9050' : sharedEndpoint);
+    if (reuse) { spare = null; clearTimeout(spareTimeout); }
     let controller, settled = false, ended = false;
     const stream = new ReadableStream({
       start(c) { controller = c; },
@@ -131,7 +155,9 @@ function sharedRequest(path, body, signal) {
     };
     if (signal?.aborted) { abort(); return; }
     signal?.addEventListener('abort', abort, {once:true});
-    socket.onopen = () => socket.send(JSON.stringify({path, body, phone}));
+    const submit = () => socket.send(JSON.stringify({path, body, phone}));
+    if (socket.readyState === WebSocket.OPEN) submit();
+    else socket.onopen = submit;
     socket.onmessage = event => {
       if (ended) return;
       try {
@@ -229,6 +255,8 @@ function line(role, content) {
   history.scrollTop = history.scrollHeight;
 }
 async function loadModels() {
+  footprint.connect(null);
+  closeSpare();
   requested4B = false;
   $('retry').hidden = true;
   busy = true; controls();
@@ -252,7 +280,8 @@ async function loadModels() {
       return new Option(name === 'Qwen3.5 · 3001（临时）' ? 'Qwen3.5-35B-A3B（实验性）' : name, m.id);
     }));
     online = true;
-    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : onSplitPhone() ? '每次发送时在麒麟 9050 Pro 上加载模型并直接回答，加载需要几秒钟。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
+    if (onSplitPhone() && !preview) footprint.connect(available[0]);
+    connection(preview ? 'preview' : 'ready', preview ? '离线预览' : '模型服务已连接', preview ? '示例模型仅供查看界面，不会发送请求或操作手机。' : onSplitPhone() ? '每轮都包含此前的对话内容。回复下方显示首段等待时间和设备耗时。' : '已获取部署模型；发送消息时将在真机上加载并运行。');
     reset();
   } catch (e) {
     online = false;
@@ -270,40 +299,26 @@ $('phone').onchange = () => {
   $('models').replaceChildren(new Option('正在加载模型…', ''));
   loadModels();
 };
-// Render buffered text steadily even when the device sends several tokens together.
+// Coalesce incoming fragments, then render the final batch immediately.
 function createTypewriter(node) {
-  const segmenter = typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'}) : null;
-  let target = '', shown = 0, timer = null, resolveDrain = null;
-  const characters = () => segmenter
-    ? Array.from(segmenter.segment(target), part => part.segment) : Array.from(target);
-  function tick() {
+  let target = '', timer = null;
+  function flush() {
+    if (timer === null) return;
+    clearTimeout(timer);
     timer = null;
     const history = $('history');
     const follow = history.scrollHeight - history.scrollTop - history.clientHeight <= 24;
-    const parts = characters();
-    const remaining = parts.length - shown;
-    shown += Math.min(remaining, remaining > 160 ? 3 : remaining > 80 ? 2 : 1);
-    node.dataset.raw = parts.slice(0, shown).join('');
+    node.dataset.raw = target;
     renderMessage(node);
     if (follow) history.scrollTop = history.scrollHeight;
-    if (shown < parts.length) timer = setTimeout(tick, 25);
-    else if (resolveDrain) { resolveDrain(); resolveDrain = null; }
   }
   return {
     append(text) {
       target += text;
-      if (timer === null) timer = setTimeout(tick, 25);
+      if (timer === null) timer = setTimeout(flush, 32);
     },
-    stop() {
-      clearTimeout(timer); timer = null;
-      if (resolveDrain) { resolveDrain(); resolveDrain = null; }
-      return node.dataset.raw || '';
-    },
-    drain() {
-      if (timer === null) return Promise.resolve();
-      return new Promise(resolve => { resolveDrain = resolve; });
-    },
+    stop() { flush(); return target; },
+    drain: flush,
   };
 }
 
@@ -321,7 +336,9 @@ $('compose').onsubmit = async event => {
   $('empty').hidden = true;
   line('你', content);
   $('pending').hidden = false; $('history').setAttribute('aria-busy','true');
-  let typewriter;
+  let typewriter, metrics, firstMs;
+  const started = performance.now();
+  if (onSplitPhone()) footprint.begin();
   try {
     const response = await modelFetch('/v1/chat/completions', {model, messages:next, max_tokens:1024, stream:true, request_id:generation.id}, generation.controller.signal);
     if (!response.ok) {
@@ -337,7 +354,7 @@ $('compose').onsubmit = async event => {
     typewriter = createTypewriter(answerText);
     generation.writer = typewriter;
     const reader = response.body.getReader(), decoder = new TextDecoder();
-    let buffer = '', answer = '', done = false, metrics;
+    let buffer = '', answer = '', done = false;
     while (true) {
       const chunk = await reader.read();
       if (generation.stopped) throw new DOMException('生成已停止', 'AbortError');
@@ -350,9 +367,11 @@ $('compose').onsubmit = async event => {
         if (data === '[DONE]') { done = true; continue; }
         const item = JSON.parse(data);
         if (item.error) throw Error(item.error.message);
+        if (onSplitPhone() && item.memory) footprint.sample(item.memory);
         if (onSplitPhone() && item.metrics) metrics = item.metrics;
         const text = item.choices?.[0]?.delta?.content || '';
         if (text) {
+          firstMs ??= performance.now() - started;
           $('pending').hidden = true;
           answer += text;
           typewriter.append(text);
@@ -360,14 +379,14 @@ $('compose').onsubmit = async event => {
       }
       if (chunk.done) break;
     }
-    await typewriter.drain();
+    typewriter.drain();
     if (generation.stopPromise) await generation.stopPromise;
     if (generation.stopped) throw new DOMException('生成已停止', 'AbortError');
     if (!done) throw Error('生成中断，请重试。');
     if (metrics) {
       const stats = document.createElement('p');
-      stats.className = 'section-hint';
-      stats.textContent = formatMetrics(metrics);
+      stats.className = 'section-hint turn-stats';
+      stats.textContent = formatMetrics({...metrics, first_ms:firstMs});
       answerBlock.append(stats);
     }
     messages = [...next, {role:'assistant', content:answer}];
@@ -379,12 +398,20 @@ $('compose').onsubmit = async event => {
       messages = partial ? [...next, {role:'assistant', content:partial}] : next;
       $('feedback').textContent = '已停止生成，已保留当前回复。';
     } else {
-      if (typewriter) await typewriter.drain();
+      if (typewriter) typewriter.drain();
       $('feedback').textContent = e.message;
       if (!$('prompt').value) $('prompt').value = draft;
     }
   }
-  finally { activeGeneration = null; busy = false; $('pending').hidden = true; $('history').setAttribute('aria-busy','false'); controls(); await refreshModelState(); }
+  finally {
+    activeGeneration = null;
+    busy = false;
+    $('pending').hidden = true;
+    $('history').setAttribute('aria-busy','false');
+    controls();
+    if (onSplitPhone()) footprint.finish(metrics);
+    await refreshModelState();
+  }
 };
 async function refreshModelState() {
   if (isQwen4B($('models').value) && !requested4B) {
@@ -533,6 +560,7 @@ for (const button of $('modes').querySelectorAll('button')) button.onclick = () 
   }
   if (session && activeMode !== 'device') release();
 };
-if (new URLSearchParams(location.search).get('phone') === splitPhone) $('phone').value = splitPhone;
+const selectedPhone = new URLSearchParams(location.search).get('phone') || (hosted ? splitPhone : '');
+if (Array.from($('phone').options).some(option => option.value === selectedPhone)) $('phone').value = selectedPhone;
 sample();
 loadModels();

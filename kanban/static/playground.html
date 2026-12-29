@@ -13,7 +13,7 @@
     <p>麒麟 9050 Pro · S16S2 G128 · Top-8 · DFlash · 在线版 258aa99209</p>
     <details>
       <summary>查看真机实测与输入限制</summary>
-      <p>最多输入 8,192 个 token（含模板），单次最多生成 1,024 个。每轮按输入长度加载模型，实际预填充行数见回复下方。</p>
+      <p>最多输入 8,192 个 token（含模板），单次最多生成 1,024 个。每轮重新处理对话历史。历史过长或输入长度与预加载规格不匹配时，按实际长度加载。</p>
       <label for="qwen35-run">历史实测 · 2026-12-28 · 版本 553adc2925</label>
       <select id="qwen35-run"></select>
       <output for="qwen35-run" id="qwen35-stats"></output>
@@ -31,6 +31,28 @@
 <section class="studio"><nav id="modes" aria-label="体验方式"><button data-mode="chat" aria-pressed="true"><b aria-hidden="true">◌</b>模型对话</button><button data-mode="api" aria-pressed="false"><b aria-hidden="true">⌘</b>API 调用</button><button data-mode="device" aria-pressed="false"><b aria-hidden="true">▯</b>真机 App</button></nav>
 <div id="chat"><div class="chat-head"><div><h2>模型对话</h2><p class="section-hint" id="chat-context">选好模型，就可以开始对话。</p></div><div class="chat-actions"><div class="view-switch" role="group" aria-label="消息显示方式"><button type="button" id="view-markdown" aria-pressed="true">Markdown</button><button type="button" id="view-raw" aria-pressed="false">Raw</button></div><button id="clear">清空对话</button></div></div>
 <div id="model-lifecycle" hidden><div><strong id="model-state" role="status">模型未加载</strong><p id="model-state-help">首次加载需要等待，加载后可连续对话。</p></div><button id="load-model" type="button">加载模型</button></div>
+<section id="footprint" aria-labelledby="memory-title" hidden>
+  <div class="footprint-top">
+    <strong id="memory-title">运行内存</strong>
+    <span id="memory-source"></span>
+    <span id="preload-state" role="status"></span>
+    <button id="warm-again" type="button" hidden>重新预加载</button>
+  </div>
+  <div class="footprint-grid">
+    <div><span id="rss-label">进程 RSS</span><strong id="rss">—</strong></div>
+    <div><span>峰值 RSS</span><strong id="rss-peak">—</strong></div>
+    <div><span>NPU 共享缓冲区</span><strong id="slabs">—</strong></div>
+    <div><span>预加载专家数</span><strong id="experts">—</strong></div>
+    <figure>
+      <svg viewBox="0 0 220 42" role="img" aria-label="进程 RSS 采样趋势" preserveAspectRatio="none">
+        <path id="rss-area" fill="#d0eee6"></path>
+        <path id="rss-line" stroke="#137568" stroke-width="2" fill="none" stroke-linejoin="round"></path>
+      </svg>
+      <figcaption><span>加载</span><span id="memory-phase">等待采样</span></figcaption>
+    </figure>
+  </div>
+  <p id="memory-note"></p>
+</section>
 <div id="empty"><div class="empty-mark" aria-hidden="true">✳</div><h3>从一个问题开始</h3><p>点击示例填入输入框，也可以写下自己的问题。</p><div class="ideas"><button data-prompt="用一个生活中的例子解释 KV Cache。"><span>解释概念</span>用一个例子解释 KV Cache <em>↗</em></button><button data-prompt="用 Python 写一个简单的 LRU 缓存。"><span>编写代码</span>用 Python 实现 LRU 缓存 <em>↗</em></button></div></div>
 <div id="history" aria-live="polite"></div><div id="pending" role="status" hidden><span class="status-dot"></span>正在生成回复，请稍候…</div>
 <form id="compose"><textarea rows="3" aria-describedby="compose-hint" id="prompt" aria-label="消息" placeholder="给模型发送消息…" required></textarea><div class="compose-foot"><span id="compose-hint">⌘ / Ctrl + Enter 发送 · Enter 换行</span><button id="stop-generation" type="button" hidden>■ 停止生成</button><button id="send" disabled>发送 <b aria-hidden="true">↑</b></button></div></form></div>

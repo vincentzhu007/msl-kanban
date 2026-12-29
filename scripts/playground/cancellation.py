@@ -26,6 +26,12 @@ class Generation:
             self.process = subprocess.Popen(*args, **kwargs)
             return self.process
 
+    def adopt(self, process):
+        with self.lock:
+            if self.stopped:
+                raise GenerationStopped()
+            self.process = process
+
     def submit(self, operation):
         with self.lock:
             if self.stopped:

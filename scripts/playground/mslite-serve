@@ -4,7 +4,7 @@ import argparse
 import codecs
 import fcntl
 import hashlib
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import hmac
 import json
 import os
@@ -24,6 +24,7 @@ from server import BASE, Handler as KanbanHandler
 
 
 import qwen35_split
+from qwen35_preload import Preloader, load_request
 from screen import Screen, ScreenError
 from cancellation import Generations, GenerationStopped
 
@@ -84,7 +85,7 @@ def prepare(args, body):
         # 8192 rounded to 64 plus the Playground cap of 1024 fits the 9216 positions.
         if input_tokens > 8192 or ((input_tokens + 63) // 64) * 64 + limit > 9216:
             raise Problem(400, '输入超过 8,192 个 token（含模板），请缩短对话。')
-        return qwen35_split.Request(raw, limit)
+        return qwen35_split.Request(raw, limit, input_tokens)
     available = args.context - input_tokens
     if available < 1:
         raise Problem(400, '对话超过模型上下文长度，请清空对话后重试。')
@@ -97,7 +98,11 @@ def generate(args, command, generation):
     extra = {}
     if isinstance(command, qwen35_split.Request):
         pieces = []
-        reason, extra['metrics'] = qwen35_split.complete(args, command, generation, pieces.append)
+        pool = getattr(args, 'preloader', None)
+        if pool:
+            reason, extra['metrics'] = pool.complete(command, generation, pieces.append)
+        else:
+            reason, extra['metrics'] = qwen35_split.complete(args, command, generation, pieces.append)
         answer = ''.join(pieces)
     else:
         answer, reason = generate_standard(args, command)
@@ -143,9 +148,17 @@ class Handler(KanbanHandler):
         extra = {}
         try:
             if isinstance(command, qwen35_split.Request):
-                reason, extra['metrics'] = qwen35_split.complete(args, command, generation, emit)
+                pool = getattr(args, 'preloader', None)
+                if pool:
+                    reason, extra['metrics'] = pool.complete(
+                        command, generation, emit, lambda sample: send({'memory': sample}))
+                else:
+                    reason, extra['metrics'] = qwen35_split.complete(args, command, generation, emit)
             else:
                 reason = self.stream_standard(args, command, generation, emit)
+        except Problem as error:
+            send({'error': {'message': error.message}})
+            return
         except (OSError, subprocess.SubprocessError, GenerationStopped):
             send({'error': {'message': '生成已停止。' if generation.stopped else '真机生成中断，请重试。'}})
             return
@@ -188,12 +201,16 @@ class Handler(KanbanHandler):
                 raise Problem(401, 'Invalid API key.')
             if self.headers.get('X-Phone-Type', args.phone_type) != args.phone_type:
                 raise Problem(503, '所选机型尚未接入此网关。')
+            pool = getattr(args, 'preloader', None)
             if self.command == 'GET' and self.path == '/v1/models':
-                self.reply(200, {'object': 'list', 'data': [{'object': 'model', 'id': args.model_id,
-                           'owned_by': 'mslite', 'created': 0}]})
+                model = {'object': 'model', 'id': args.model_id, 'owned_by': 'mslite', 'created': 0}
+                if pool:
+                    model.update(preload=True, memory=True)
+                self.reply(200, {'object': 'list', 'data': [model]})
                 return
             screen_route = self.path.startswith('/device/')
-            if self.command != 'POST' or not (screen_route or self.path in ('/v1/chat/completions', '/v1/chat/cancel')):
+            preload = pool and self.path == '/v1/model/load'
+            if self.command != 'POST' or not (screen_route or preload or self.path in ('/v1/chat/completions', '/v1/chat/cancel')):
                 raise Problem(404, 'Unknown endpoint.')
             size = self.headers.get('Content-Length', '')
             if not size.isdecimal() or not 0 < int(size) <= 65536:
@@ -206,6 +223,18 @@ class Handler(KanbanHandler):
                     raise Problem(400, 'Expected a JSON object.')
                 self.reply(200, self.server.screen.request(self.path[8:], body, self.headers.get('X-Device-Session')))
                 return
+            if preload:
+                if not load_request(body, args.model_id):
+                    raise Problem(400, 'Invalid model ID or preload shape.')
+                if not self.server.slot.acquire(blocking=False):
+                    raise Problem(429, 'Device is busy.')
+                try:
+                    standby = pool.load(body.get('blocks', 0))
+                finally:
+                    self.server.slot.release()
+                # A chat can claim the runner even before compilation completes.
+                self.reply(200, standby.status())
+                return
             if self.path == '/v1/chat/cancel':
                 self.reply(200, GENERATIONS.cancel(body.get('request_id')))
                 return
@@ -214,7 +243,8 @@ class Handler(KanbanHandler):
             if not self.server.slot.acquire(blocking=False):
                 raise Problem(429, 'Device is busy.')
             try:
-                with device_lease(getattr(args, 'lease_dir', None), args.device), GENERATIONS.track(body.get('request_id'), args.device) as generation:
+                lease = nullcontext() if pool else device_lease(getattr(args, 'lease_dir', None), args.device)
+                with lease, GENERATIONS.track(body.get('request_id'), args.device) as generation:
                     if body.get('stream', False):
                         self.stream_completion(args, command, generation)
                         return
@@ -234,7 +264,11 @@ class Handler(KanbanHandler):
     do_POST = dispatch
 
     def do_GET(self):
-        if self.path.startswith(('/v1/', '/device/')):
+        if self.path in ('/playground', '/playground.html') and self.server.settings.phone_type == qwen35_split.PHONE:
+            self.send_response(302)
+            self.send_header('Location', '/playground.html?phone=' + qwen35_split.PHONE)
+            self.end_headers()
+        elif self.path.startswith(('/v1/', '/device/')):
             self.dispatch()
         else:
             super().do_GET()
@@ -245,6 +279,7 @@ if __name__ == '__main__':
     for name in ('device', 'port', 'binrunner', 'model-id', 'model-path'):
         parser.add_argument('--' + name, required=True)
     parser.add_argument('--split-long-runner', help='Qwen3.5-35B-A3B runner, bin/NAME on the phone')
+    parser.add_argument('--split-preload', action='store_true', help='Enable the v100 Playground runner and live memory')
     parser.add_argument('--split-native-cache', action='store_true', help='Use the split runner’s default expert cache instead of mapped reads')
     parser.add_argument('--phone-type', choices=('mate80-pro', 'mate70-pro', qwen35_split.PHONE), default='mate80-pro')
     parser.add_argument('--listen-port', type=int, default=8081)
@@ -262,6 +297,10 @@ if __name__ == '__main__':
             parser.error(str(error))
     elif args.phone_type == qwen35_split.PHONE or args.model_id == qwen35_split.MODEL:
         parser.error('Qwen3.5-35B-A3B on Kirin 9050 Pro requires --split-long-runner.')
+    if args.split_preload:
+        if not args.split_long_runner or not args.split_native_cache:
+            parser.error('--split-preload requires --split-long-runner and --split-native-cache.')
+        args.preloader = Preloader(args, partial(device_lease, args.lease_dir, args.device))
     if args.tokenizer:
         from tokenizers import Tokenizer
         args.tokenizer = Tokenizer.from_file(args.tokenizer)
