@@ -42,7 +42,8 @@
     },
     "MsMatmulS8S8": {
       "kirin9030": [
-        "runs/MsMatmulS8S8/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S8-kirin9030.json"
+        "runs/MsMatmulS8S8/kirin9030/daily-20261206-474e8cc6-MsMatmulS8S8-kirin9030.json",
+        "runs/MsMatmulS8S8/kirin9030/daily-20261229-58cd96aa-MsMatmulS8S8-kirin9030.json"
       ]
     },
     "MsRmsNorm": {
@@ -72,12 +73,12 @@
     }
   },
   "latest_daily": {
-    "release_date": "2026-12-06",
-    "commit": "474e8cc6f7a905f57ba722de1a0a3d46b6b9fbde",
-    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261206/master_20261206010016_474e8cc6f7a905f57ba722de1a0a3d46b6b9fbde_newest/lite/ohos_aarch64/",
+    "release_date": "2026-12-29",
+    "commit": "58cd96aa3280fc0a6dc78e40b396bb9e932599ea",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261229/master_20261229090822_58cd96aa3280fc0a6dc78e40b396bb9e932599ea_newest/lite/ohos_aarch64/",
     "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
-    "archive_sha256": "573e75cddb5adf84dcc3888b79c3e9def41c92bf1e16be758380aa9970d07fd2",
-    "run_sha256": "f921ce0fd0a4f66052cb89552b774081cb44bad3d168e61d14ccac7c307133b1",
+    "archive_sha256": "43e2eb55abb328e11e76349f48f1b6d45c88e603ee06417085e1d76942e2e831",
+    "run_sha256": "de7e070bb9f552d7dde22f520739bfee11d9040c743a1a9b509684bd1fb08c6d",
     "packaged_platforms": [
       "kirin9020",
       "kirin9030",
@@ -145,9 +146,9 @@
     "MsMatmulS8S8": {
       "kirin9030": {
         "specs": 5,
-        "records": 5,
-        "rounds": 5,
-        "samples": 50
+        "records": 10,
+        "rounds": 10,
+        "samples": 100
       }
     },
     "MsRmsNorm": {
