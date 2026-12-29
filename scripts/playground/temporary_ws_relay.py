@@ -1,4 +1,5 @@
 import asyncio, json, os, urllib.request, urllib.error
+from qwen35_preload import load_request
 from qwen35_split import PHONE as SPLIT_PHONE, MODEL as SPLIT_MODEL
 
 ALLOWED = {'https://msl-kanban.pages.dev', 'https://msl-kanban.vercel.app'}
@@ -14,6 +15,8 @@ def route(phone, path, body):
         if phone != SPLIT_PHONE or not SPLIT_PORT:
             raise ValueError('Split-long service unavailable on selected phone')
         if path == '/v1/models' and body is None:
+            return SPLIT_PORT
+        if path == '/v1/model/load' and load_request(body, SPLIT_MODEL):
             return SPLIT_PORT
         if model == SPLIT_MODEL and path in ('/v1/chat/completions', '/v1/chat/cancel'):
             return SPLIT_PORT
