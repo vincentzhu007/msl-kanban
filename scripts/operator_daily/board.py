@@ -51,7 +51,8 @@ def check_trace(folder, sim):
             and doc["traceEvents"],
             "Mismatched trace",
         )
-        spans = [e for e in doc["traceEvents"] if e["ph"] == "X"]
+        spans = [e for e in doc["traceEvents"] if e["ph"] != "M"]
+        last_ns = round(sim["cycles"] * 1000 / sim["ticks_per_us"])
         allowed = (
             {"service", "wait"}
             if name == "instructions.json.gz"
@@ -64,8 +65,11 @@ def check_trace(folder, sim):
             and all(
                 e["cat"] in allowed
                 and e["ts"] >= 0
-                and e["dur"] > 0
-                and (e["ts"] + e["dur"]) * sim["ticks_per_us"] <= sim["cycles"] + 1e-5
+                and (
+                    (e["ph"] == "X" and e["dur"] > 0)
+                    or (e["ph"] == "i" and e["s"] == "t" and "dur" not in e)
+                )
+                and (e["ts"] + e.get("dur", 0)) * 1000 <= last_ns + 1e-5
                 for e in spans
             ),
             "Invalid PipeSim intervals",

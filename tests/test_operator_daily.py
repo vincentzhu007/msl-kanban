@@ -202,6 +202,22 @@ class OperatorDailyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             dependency_window([wait])
 
+    def test_shared_perfetto_boundaries(self):
+        from operator_daily.pipesim_trace import perfetto_clock
+
+        rows = [
+            dict(ph="M"),
+            dict(ph="X", args=dict(start=8, end=334), dur=326 / 1200),
+            dict(ph="X", args=dict(start=334, end=410), dur=76 / 1200),
+            dict(ph="X", args=dict(start_cycle=2, end_cycle=3), dur=1 / 1200),
+        ]
+        perfetto_clock(rows, 1200)
+        self.assertEqual(rows[0], {"ph": "M"})
+        self.assertAlmostEqual(rows[1]["ts"] + rows[1]["dur"], rows[2]["ts"])
+        self.assertEqual(rows[1]["args"]["end"], 334)
+        self.assertEqual(rows[3]["ph"], "i")
+        self.assertNotIn("dur", rows[3])
+
     def test_reject_foreign_trace(self):
         path = self.folder / self.key / "signals.json.gz"
         doc = json.loads(gzip.decompress(path.read_bytes()))

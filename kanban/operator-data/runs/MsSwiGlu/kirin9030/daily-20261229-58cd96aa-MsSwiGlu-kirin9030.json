@@ -161,23 +161,23 @@
         "stop_reason": "full",
         "disassembly_sha256": "a0f438dc1cf0dfabac1fd7f3c8934683a0e1b783e86ba876c51d0a099c2247ea",
         "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
-        "file": "traces/2d71f82f4ef0af2366e6d3d1312e763c0a16079944561f8e7b6a9a80c6d19035.json.gz",
+        "file": "traces/105870e9b9aad463a0c5620de8a41c9c847ff9769adacc774b1862ff364ab834.json.gz",
         "lifecycle": {
-          "file": "traces/4787911b6a656c398e02984ae4c8c14d25e79bc34b0305509b16687cd2c4361a.json.gz",
-          "sha256": "4787911b6a656c398e02984ae4c8c14d25e79bc34b0305509b16687cd2c4361a"
+          "file": "traces/3d54722749f20555a323cc2b4ef15eab7bedc13bb2404491818c236dcbe679eb.json.gz",
+          "sha256": "3d54722749f20555a323cc2b4ef15eab7bedc13bb2404491818c236dcbe679eb"
         },
         "instructions": {
-          "file": "traces/840faa26baf2ef90cb03fa13ff08f3c0eb0ef939d14713fb1cfb72490492cafb.json.gz",
+          "file": "traces/131820b66fb0ec794c66eaa011c3723fd09c8f8a27e23d8cef13e054e7ec2019.json.gz",
           "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
           "cycles": 645,
           "scope": "full",
-          "sha256": "840faa26baf2ef90cb03fa13ff08f3c0eb0ef939d14713fb1cfb72490492cafb"
+          "sha256": "131820b66fb0ec794c66eaa011c3723fd09c8f8a27e23d8cef13e054e7ec2019"
         },
         "vcd": {
           "file": "traces/2e386b01186482d945f0f7d412112f05fcecb05715082fcfef31d21ba8df0767.vcd.gz",
           "sha256": "2e386b01186482d945f0f7d412112f05fcecb05715082fcfef31d21ba8df0767"
         },
-        "sha256": "2d71f82f4ef0af2366e6d3d1312e763c0a16079944561f8e7b6a9a80c6d19035"
+        "sha256": "105870e9b9aad463a0c5620de8a41c9c847ff9769adacc774b1862ff364ab834"
       }
     },
     {
@@ -314,23 +314,23 @@
         "stop_reason": "full",
         "disassembly_sha256": "90539e9bfb09a75e1ba916c63a80040e59ebc7bf3381c24973df2506d13b4cec",
         "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
-        "file": "traces/7dcbf3996acb22c4096acf6a8037d03e865caa40b62049bdd8839ef4c3a107a3.json.gz",
+        "file": "traces/983bdeb5465132af2c4ccc250f1faa7422cc73ee453a6a1381e99feece06bb49.json.gz",
         "lifecycle": {
-          "file": "traces/a771493c7637355a111e7b7d6c645f3f574a88a8009e146b340e303a0358cc43.json.gz",
-          "sha256": "a771493c7637355a111e7b7d6c645f3f574a88a8009e146b340e303a0358cc43"
+          "file": "traces/45b7bdea6ca6952118dcf44296bc88d8df40845ff706d71d25f7a072ef7b94be.json.gz",
+          "sha256": "45b7bdea6ca6952118dcf44296bc88d8df40845ff706d71d25f7a072ef7b94be"
         },
         "instructions": {
-          "file": "traces/5714c3b9aa1e5507ada87c644b75b467aaca403a0137ff9ed8e3a7bddb118cae.json.gz",
+          "file": "traces/a5226efb79b1a94e9ad7bab22eab66b2002fba55a74f3c807dacd9fb74b61b11.json.gz",
           "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
           "cycles": 6399,
           "scope": "full",
-          "sha256": "5714c3b9aa1e5507ada87c644b75b467aaca403a0137ff9ed8e3a7bddb118cae"
+          "sha256": "a5226efb79b1a94e9ad7bab22eab66b2002fba55a74f3c807dacd9fb74b61b11"
         },
         "vcd": {
           "file": "traces/e6ae860f0cdcc3760b03e8b902443f97c2df91d8d6eb16f4319f0412f398f620.vcd.gz",
           "sha256": "e6ae860f0cdcc3760b03e8b902443f97c2df91d8d6eb16f4319f0412f398f620"
         },
-        "sha256": "7dcbf3996acb22c4096acf6a8037d03e865caa40b62049bdd8839ef4c3a107a3"
+        "sha256": "983bdeb5465132af2c4ccc250f1faa7422cc73ee453a6a1381e99feece06bb49"
       }
     }
   ]

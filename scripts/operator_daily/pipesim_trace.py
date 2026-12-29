@@ -14,6 +14,25 @@ def archive(path, data):
     return hashlib.sha256(payload).hexdigest()
 
 
+def perfetto_clock(events, ticks_per_us):
+    """Quantize shared cycle boundaries once. Chrome JSON uses µs, Perfetto uses ns."""
+    for event in events:
+        if event["ph"] != "X":
+            continue
+        args = event["args"]
+        suffix = "_cycle" if "start_cycle" in args else ""
+        start = round(args["start" + suffix] * 1000 / ticks_per_us)
+        end = round(args["end" + suffix] * 1000 / ticks_per_us)
+        event["ts"] = start / 1000
+        if start == end:
+            # A sub-ns operation must not cover the next instruction. Preserve
+            # its original cycle range and PC as a thread-local instant.
+            event.update(ph="i", s="t")
+            del event["dur"]
+        else:
+            event["dur"] = (end - start) / 1000
+
+
 def crop(result, partial):
     # Do not extrapolate the duration of truncated programs. Later instructions
     # might start inside the drain of the last captured instruction.
@@ -150,6 +169,7 @@ def simulate(binary, case, output, identity):
         model_sha256=identity["model_sha256"],
     )
     for filename, rows in zip(("busy", "signals", "instructions"), tracks):
+        perfetto_clock(rows, info["ticks_per_us"])
         payload = dict(traceEvents=rows, displayTimeUnit="ns", otherData=info)
         archive(
             output / (filename + ".json.gz"),

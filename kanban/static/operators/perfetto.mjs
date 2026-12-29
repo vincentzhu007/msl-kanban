@@ -29,8 +29,13 @@ function waitForViewer(viewer, signal) {
       cleanup();
       reject(new Error('Perfetto 加载超时，请检查能否访问 ui.perfetto.dev，或下载流水文件。'));
     }, 90000);
+    let firstPong;
     function reply(event) {
       if (event.origin !== VIEWER_ORIGIN || event.source !== viewer || event.data !== 'PONG') return;
+      // On a cold start Perfetto can answer PING before its startup dialogs
+      // settle. Sending immediately can dismiss the user's trace trust prompt.
+      firstPong ??= performance.now();
+      if (performance.now() - firstPong < 2000) return;
       cleanup();
       resolve();
     }
