@@ -59,7 +59,8 @@
     },
     "MsSwiGlu": {
       "kirin9030": [
-        "runs/MsSwiGlu/kirin9030/daily-20261206-474e8cc6-MsSwiGlu-kirin9030.json"
+        "runs/MsSwiGlu/kirin9030/daily-20261206-474e8cc6-MsSwiGlu-kirin9030.json",
+        "runs/MsSwiGlu/kirin9030/daily-20261229-58cd96aa-MsSwiGlu-kirin9030.json"
       ]
     },
     "MsTopK": {
@@ -172,9 +173,9 @@
     "MsSwiGlu": {
       "kirin9030": {
         "specs": 2,
-        "records": 2,
-        "rounds": 2,
-        "samples": 20
+        "records": 4,
+        "rounds": 4,
+        "samples": 40
       }
     },
     "MsTopK": {
