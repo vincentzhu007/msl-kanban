@@ -53,7 +53,8 @@
     },
     "MsStaticQuant": {
       "kirin9030": [
-        "runs/MsStaticQuant/kirin9030/daily-20261206-474e8cc6-MsStaticQuant-kirin9030.json"
+        "runs/MsStaticQuant/kirin9030/daily-20261206-474e8cc6-MsStaticQuant-kirin9030.json",
+        "runs/MsStaticQuant/kirin9030/daily-20261229-58cd96aa-MsStaticQuant-kirin9030.json"
       ]
     },
     "MsSwiGlu": {
@@ -162,9 +163,9 @@
     "MsStaticQuant": {
       "kirin9030": {
         "specs": 1,
-        "records": 1,
-        "rounds": 1,
-        "samples": 10
+        "records": 2,
+        "rounds": 2,
+        "samples": 20
       }
     },
     "MsSwiGlu": {

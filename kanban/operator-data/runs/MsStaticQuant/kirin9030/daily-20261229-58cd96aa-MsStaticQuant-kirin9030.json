@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "id": "daily-20261229-58cd96aa-MsStaticQuant-kirin9030",
+  "date": "2026-12-29",
+  "operator": "MsStaticQuant",
+  "platform": "kirin9030",
+  "commit": "58cd96aa3280fc0a6dc78e40b396bb9e932599ea",
+  "daily": {
+    "release_date": "2026-12-29",
+    "commit": "58cd96aa3280fc0a6dc78e40b396bb9e932599ea",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202612/20261229/master_20261229090822_58cd96aa3280fc0a6dc78e40b396bb9e932599ea_newest/lite/ohos_aarch64/",
+    "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "archive_sha256": "43e2eb55abb328e11e76349f48f1b6d45c88e603ee06417085e1d76942e2e831",
+    "run_sha256": "de7e070bb9f552d7dde22f520739bfee11d9040c743a1a9b509684bd1fb08c6d",
+    "packaged_platforms": [
+      "kirin9020",
+      "kirin9030",
+      "kirinx90"
+    ]
+  },
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 3 次预热 + 10 次实测",
+  "statistic": "hot-samples-median",
+  "measured_date": "2026-12-29",
+  "driver_commit": "a50e803363ad2544426257b0588d89bc5667235b",
+  "ddk_image": "sha256:bc6ca12aea0c1db5193be768c7c89cde472754d90472f0a8b34547e94b477cc4",
+  "cases": [
+    {
+      "id": "model-3ae2338804d420ff",
+      "group": "ViT",
+      "label": "注意力投影 · x[1,1024,768]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "x",
+            "shape": [
+              1,
+              1024,
+              768
+            ]
+          }
+        ],
+        "attrs": {
+          "offset": -37,
+          "quant_type": "int8",
+          "scale_spec": 1.3
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_static_quant_op.py::TestStaticQuant::test_case[kirin9030-x_shape1-1.3-int8--37]",
+      "model_step": "注意力投影",
+      "ut_params": {
+        "platform": "kirin9030",
+        "x_shape": [
+          1,
+          1024,
+          768
+        ],
+        "scale_spec": 1.3,
+        "quant_type": "int8",
+        "offset": -37
+      },
+      "omc_sha256": "a414cbe82c3daa2d0def9f87ece47b85772a563399d4948aeade1dcf7dc2c76f",
+      "measured_start": "2026-12-29T13:01:39.052171+00:00",
+      "ut_sha256": "4a00f10db055a684b2c93c77c5a2a6e37a8b029250199bea9be7061f639ebfc4",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "20:59:10.976927",
+              42.0,
+              234.687
+            ],
+            [
+              "20:59:10.976927",
+              41.0,
+              244.688
+            ],
+            [
+              "20:59:10.976928",
+              42.0,
+              259.375
+            ],
+            [
+              "20:59:10.976928",
+              42.0,
+              238.75
+            ],
+            [
+              "20:59:10.976929",
+              43.0,
+              249.84300000000002
+            ],
+            [
+              "20:59:10.976929",
+              42.0,
+              258.906
+            ],
+            [
+              "20:59:10.976930",
+              41.0,
+              263.43699999999995
+            ],
+            [
+              "20:59:10.976930",
+              43.0,
+              259.375
+            ],
+            [
+              "20:59:10.976930",
+              42.0,
+              270.938
+            ],
+            [
+              "20:59:10.976931",
+              41.0,
+              257.5
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2026-12-29",
+        "platform": "kirin9030",
+        "scope": "prefix",
+        "cycles": 32000,
+        "lanes": {
+          "MTE2 · cubecore0": [
+            30945,
+            1
+          ],
+          "MTE3 · cubecore0": [
+            11581,
+            13
+          ],
+          "SCALAR · cubecore0": [
+            2033,
+            55
+          ],
+          "RVEC · veccore0": [
+            8047,
+            13
+          ]
+        },
+        "kernel_sha256": "480f0be7bf8ab693fc544344279017d59e93bb3c2db1fef0fd5a268dba68132b",
+        "tiling_sha256": "bac7a94a6c69390cfac953f2961738e478be9d70f882e48f96a43a4fb724d8fc",
+        "model_sha256": "7593fc57d350bd42cd3d696431fcec4266310b12ec6d683f254b312130051841",
+        "omc_sha256": "a414cbe82c3daa2d0def9f87ece47b85772a563399d4948aeade1dcf7dc2c76f",
+        "source": "同一实机 OMC · CANN 9.2.0 Kirin 9030 CAModel · VCD 波形",
+        "file": "traces/736c1a73e9f0003b3d2f5c44f999116705e0f43d16ab15682f3f7d3682008159.json.gz",
+        "lifecycle": {
+          "file": "traces/3e90fd9accb661917de9e8f9e73f902a563c2aec9070586d4c8d45c4924f549b.json.gz",
+          "sha256": "3e90fd9accb661917de9e8f9e73f902a563c2aec9070586d4c8d45c4924f549b"
+        },
+        "instructions": {
+          "file": "traces/8072d3db0810f38a9841a75a824fc599afcd6286b8fd30f333cc75f3aef922cc.json.gz",
+          "note": "同一次 CAModel 回放的指令 pop 与 retire，单位为模拟周期。",
+          "cycles": 32000,
+          "scope": "prefix",
+          "sha256": "8072d3db0810f38a9841a75a824fc599afcd6286b8fd30f333cc75f3aef922cc"
+        },
+        "vcd": {
+          "file": "traces/a177d94c040cff420251d6959e081b85eb861f0151b1574d0eec1e51ad03488b.vcd.gz",
+          "sha256": "a177d94c040cff420251d6959e081b85eb861f0151b1574d0eec1e51ad03488b"
+        },
+        "sha256": "736c1a73e9f0003b3d2f5c44f999116705e0f43d16ab15682f3f7d3682008159"
+      }
+    }
+  ]
+}
