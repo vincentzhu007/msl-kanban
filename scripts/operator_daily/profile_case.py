@@ -18,14 +18,17 @@ import pytest
 
 def profile_args(args, tag):
     keep = []
+    report_path = "-"
     args = iter(args)
     for arg in args:
         if arg.partition("=")[0] in ("--report", "--profiling", "--warmup", "--iterations"):
-            if "=" not in arg:
-                next(args)
+            key, sep, value = arg.partition("=")
+            value = value if sep else next(args)
+            if key == "--report":
+                report_path = value
         else:
             keep.append(arg)
-    return (*keep, "--warmup", "3", "--iterations", "10", "--profiling", tag, "--report", "-")
+    return (*keep, "--warmup", "3", "--iterations", "10", "--profiling", tag, "--report", report_path)
 
 
 def read_sdk(text, operator):
@@ -139,16 +142,23 @@ def collect_profile(request, monkeypatch):
         if received != record["omc_sha256"]:
             raise ValueError("Device OMC differs from the fresh OMG output")
         record["started"] = datetime.now(timezone.utc).isoformat()
-        result = original(
-            backend, replace(spec, extra_args=profile_args(spec.extra_args, backend.remote_path("sdk")))
-        )
+        args = profile_args(spec.extra_args, backend.remote_path("sdk"))
+        result = original(backend, replace(spec, extra_args=args))
         log = result.stdout + "\n" + (result.stderr or "")
         (folder / "runner.log").write_text(log)
         if not re.search(r"\[performance-mode\]\s+EXTREME\b", log):
             raise ValueError("EXTREME mode not confirmed")
-        report = json.loads(
-            next(l.split("[benchmark-json]", 1)[1] for l in log.splitlines() if "[benchmark-json]" in l)
-        )
+        report_path = args[-1]
+        if report_path == "-":
+            raw = next(
+                line.split("[benchmark-json]", 1)[1]
+                for line in log.splitlines()
+                if "[benchmark-json]" in line
+            )
+        else:
+            # TransRoPE validates the cache and then downloads its own perf.json.
+            raw = bundle("cat", backend.remote_bundle_dir + "/" + Path(report_path).name)
+        report = json.loads(raw)
         if (
             not report["profiling"]
             or report["unit"] != "ms"

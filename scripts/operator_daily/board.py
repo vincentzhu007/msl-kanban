@@ -110,6 +110,9 @@ def stage(board, folder, day, build, operator, *, force_id=None):
         run_id = f"daily-{day}-{build['commit'][:8]}-{op}-{SOC}"
         if force_id:
             run_id += "-retest-" + force_id
+        elif (board / "runs" / op / SOC / (run_id + ".json")).exists():
+            # The archive can be rebuilt on the same day from the same commit.
+            run_id += "-" + build["sha256"][:12]
         result = {
             "schema_version": 1,
             "id": run_id,
