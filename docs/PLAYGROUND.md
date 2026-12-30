@@ -115,12 +115,13 @@ dog 接入两台 Mate 80 Pro。按设备分别启动 8081 和 8083 服务，两�
 
 | 文件 | SHA-256 |
 |---|---|
-| qpg3c7b243d5887c4a4（12 月 30 日） | `3c7b243d5887c4a48cec84187b3c286d833d1e4d9cf43f812c1ed35d6048f7b3` |
+| qpg9749ab990d3acf01（低内存版） | `9749ab990d3acf012b827bdc9d22b5e83d4053e0f7b01c5c6d245d6ba4762f4a` |
+| qpg3c7b243d5887c4a4（上一版） | `3c7b243d5887c4a48cec84187b3c286d833d1e4d9cf43f812c1ed35d6048f7b3` |
 | q35-55d63f2a0efe41（旧版） | `55d63f2a0efe41b9b456f5c10fb2535aec45683085dc5574057b02f53843b663` |
 | q35-8k-258aa99209.msl | `258aa99209ef82d2e6fc0972e648f0825df81d7e15d7d13ad36c28a87e4fb680` |
 | tokenizer.json | `5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42` |
 
-12 月 30 日更新使用 [MindSpore Lite !1870](https://gitcode.com/mindspore/mindspore-lite/merge_requests/1870) 的 `363bcfb6`，沿用上表的模型和分词器。新网关的 `--split-preload` 支持 `--mmap-misses`，默认开启映射读取。保留 `--split-native-cache` 可沿用旧版解码缓存策略。请勿混用旧版 `9efd94b7f9` 的图。
+12 月 30 日更新使用 [MindSpore Lite !1870](https://gitcode.com/mindspore/mindspore-lite/merge_requests/1870) 的 `340da85f`，沿用上表的模型和分词器。新网关的 `--split-preload` 支持 `--mmap-misses`，默认开启映射读取。保留 `--split-native-cache` 可沿用旧版解码缓存策略。请勿混用旧版 `9efd94b7f9` 的图。
 
 ### 2026-12-28 历史评测版本（使用 --mmap-misses）
 
@@ -144,22 +145,32 @@ scripts/playground/start-qwen35-9050 gateway
 scripts/playground/start-qwen35-9050 relay
 ```
 
-3. 检查 `curl -fsS http://127.0.0.1:18095/v1/models` 以及公网 WebSocket 的模型列表都返回 `preload: true` 和 `memory: true`。打开 9050 Pro 页面，验证短对话预加载、长对话按需读取、内存变化和多轮回忆。旧网关仍可按需加载，页面会明确标记内存样例。如果需要回退，恢复这两个进程的原启动配置。
+3. 在设备空闲时直接检查网关。请求会占用设备，等待一轮对话或约 90 秒后释放。若配置了鉴权，请沿用服务的授权请求头。
+
+```sh
+curl -fsS --max-time 50 http://127.0.0.1:18095/v1/model/load \
+  -H 'Content-Type: application/json' -H 'X-Phone-Type: kirin9050-pro' \
+  -d '{"model":"Qwen3.5-35B-A3B","blocks":0}'
+```
+
+应返回 `state=ready`，且 `memory` 中有 `streaming=true`、`experts=0`、`native_slots=1248`。打开网页，发送短消息，检查回复下方的峰值 RSS 和“专家按需读取”。侧栏的“下一轮预加载”单独统计下轮内存。若直连正常而网页提示预加载不可用，检查专用中继是否为新版本，已有连接器的 `PLAYGROUND_SPLIT_RELAY_PORT` 应指向该中继。不要占用其他手机的中继端口。
+
+回退时可在完整启动命令中移除 `--split-low-memory-prefill`，保留 `--split-preload`。旧程序不支持新参数。
 
 ### 在另一台设备上准备程序
 
-同一台已安装程序的设备可跳过此步。切换手机时需先确认 HDC 目标与 BinRunner 端口归属，取得该设备的共用租约。实测 CLI 1.4.1、HAP 1.5.0。将经过校验的 `qpg3c7b243d5887c4a4` 文件传到手机的 BinRunner 目录，核对大小 5,070,640 字节与上表的哈希。保留旧文件。
+同一台已安装程序的设备可跳过此步。切换手机时需先确认 HDC 目标与 BinRunner 端口归属，取得该设备的共用租约。实测 CLI 1.4.1、HAP 1.5.0。将经过校验的 `qpg9749ab990d3acf01` 文件传到手机的 BinRunner 目录，核对大小 5,071,536 字节与上表的哈希。保留旧文件。
 
 ```sh
 hdc -t "$DEVICE" fport ls
 br -t "$DEVICE" -p "$BR_PORT" version
-NAME=qpg3c7b243d5887c4a4
+NAME=qpg9749ab990d3acf01
 BIN=data/storage/el2/base/haps/entry/files/bin
 hdc -t "$DEVICE" file send -b com.example.binrunner "bin/$NAME" "$BIN/$NAME"
 hdc -t "$DEVICE" shell -b com.example.binrunner "cd $BIN && wc -c $NAME && sha256sum $NAME"
 ```
 
-从源码重建时，`LITE_COPY` 指向 `363bcfb6` 生成的 split-long、padded S4096 版本的独立 lite_llm 目录副本。它应包含 `streaming_prefill.h`。复用对应的 securec 和 SiLU 表。自行编译的程序如有不同的哈希，请按新哈希命名，使用下方完整命令显式指定程序。
+从源码重建时，`LITE_COPY` 指向 `340da85f` 生成的 split-long、padded S4096 版本的独立 lite_llm 目录副本。它应包含 `streaming_prefill.h`。复用对应的 securec 和 SiLU 表。自行编译的程序如有不同的哈希，请按新哈希命名，使用下方完整命令显式指定程序。
 
 ```sh
 PATCH_DIR="$PWD/scripts/playground/experimental"
@@ -172,12 +183,22 @@ scripts/playground/mslite-serve --listen-port 18095 \
   --phone-type kirin9050-pro --device "$DEVICE" --port "$BR_PORT" \
   --binrunner "$BINRUNNER" --lease-dir "$LEASE_DIR" --tokenizer "$TOKENIZER" \
   --model-id Qwen3.5-35B-A3B --model-path "$MODEL_PATH" \
-  --split-long-runner "$RUNNER" --split-preload
+  --split-long-runner "$RUNNER" --split-preload --split-low-memory-prefill
 ```
 
 ### 模型与专家预加载
 
-页面打开及每轮结束时调用 `POST /v1/model/load`，只发送模型和 `blocks` 规格提示。0 表示紧凑图，1 到 8 表示长图的 S1024 块数。短输入和多块执行继续预加载专家并检查缓存驻留情况。单次执行且实际输入至少 3,584 个 token 时，程序按需读取专家，原生专家槽位从 5,248 减到 800，网关返回 `memory.streaming=true`。预先准备的四块规格对应流式执行。如果实际输入为 3,073 到 3,583 个 token，或超过 4,096 且对齐 1,024，网关按实际输入重新选择执行计划。原生进程就绪后等待 90 秒，验收一个请求后释放。每轮都重新处理历史，不跨轮保留 KV。
+页面打开及每轮结束时调用 `POST /v1/model/load`，只发送模型和 `blocks` 规格提示。启动脚本同时开启 `--split-preload` 和 `--split-low-memory-prefill`。前者让模型在后台就绪，后者控制是否提前读取专家权重。冷启动也使用相同的专家策略。
+
+| 完整输入长度（含模板、历史，补齐前） | 专家权重 |
+|---|---|
+| 1–511 | 按需读取。紧凑图使用 1,248 个原生缓存槽位，输出预算要求长图时使用 800 个。 |
+| 512–3,072 | 预加载并检查专家缓存驻留情况。 |
+| 3,073–8,192 | 按需读取，使用 800 个原生缓存槽位。 |
+
+`blocks=0` 在用户输入前就为短对话预留小缓存。收到提示后根据实际长度调整预取深度，并补读路由选中的其余专家。`blocks=1..8` 是长图的 S1024 块数。网关检查实际输入和输出预算，规格不匹配时释放待命进程并重新加载。例如，3,073 至 3,583 个 token 使用带缓存的读取，不能直接使用 4,096 行的直读待命进程。每轮都重新处理历史，不跨轮保留 KV。
+
+在同一台 9050 Pro 上，33 个输入 token、64 个输出 token 的一次对照中，待命后生成的峰值 RSS 从 5.34 降至 1.92 GiB，预填充从 0.84 增至 1.33 秒。两次输出逐字节相同。新程序冷启动时整轮峰值为 1.93 GiB。长回答可能使下轮历史进入预加载区间。
 
 12 月 30 日在 9050 Pro 上的单次 Playground 测试使用 4,096 个输入和 512 个输出 token。加载 2,114.486 毫秒，预填充 2,871.502 毫秒，解码 47.93 token/s，进程峰值 RSS 3.77 GiB。页面将该记录和本轮实时数据分开显示。
 

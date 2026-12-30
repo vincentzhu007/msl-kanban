@@ -11,9 +11,13 @@ import uuid
 from qwen35_split import BIN, BUNDLE, stage_prompt, stream_text, read_report
 
 
-def blocks(tokens, limit):
+def blocks(tokens, limit, low_memory=False):
     # Same compact target/draft bounds as the native runner. Web output is capped at 1024.
-    if tokens <= 1024 and tokens + limit + 15 <= 1536:
+    if low_memory and tokens < 512:
+        # A large output budget can require long KV even for short input.
+        # Neither the compact ring nor the primed width-one standby fits.
+        return 0 if tokens + limit + 15 <= 1536 else None
+    if not low_memory and tokens <= 1024 and tokens + limit + 15 <= 1536:
         return 0
     return (tokens + 1023) // 1024
 
@@ -37,6 +41,9 @@ class Runner:
         self.job = None
         self.lease = lease
         command = f'{args.split_long_runner} {args.model_path} --raw '
+        self.low_memory = getattr(args, 'split_low_memory_prefill', False)
+        if self.low_memory:
+            command += '--low-memory-prefill '
         if not getattr(args, 'split_native_cache', False):
             command += '--mmap-misses '
         launch = subprocess.Popen
@@ -132,7 +139,9 @@ class Runner:
         decoded = re.search(rb'^\[stats\] decode: (\d+) tokens', self.log, re.M)
         # Model only. The client sends a shape hint for the next turn, never text.
         hint = metrics.get('input_tokens', 0) + (int(decoded[1]) if decoded else 0) + 32
-        metrics.update(preloaded=bool(self.job), memory=self.snapshot, next_blocks=min(8, blocks(hint, 1024)))
+        # Prefer compact standby if the next output budget is still unknown.
+        width = blocks(hint, 1024, self.low_memory)
+        metrics.update(preloaded=bool(self.job), memory=self.snapshot, next_blocks=min(8, width or 0))
         return reason, metrics
 
 
@@ -154,7 +163,8 @@ class Preloader:
 
     def load(self, width=0):
         run = self.standby
-        if run and run.ready_at and not run.finished.is_set() and time.monotonic() - run.ready_at >= 79:
+        if run and not run.finished.is_set() and (
+                run.width != width or (run.ready_at and time.monotonic() - run.ready_at >= 79)):
             run.retire(self.args.device)
         if not self.standby or self.standby.finished.is_set():
             self.standby = self.start(width)
@@ -165,9 +175,10 @@ class Preloader:
         if run and not run.finished.is_set():
             # Leave a ten-second margin before native idle expiry. Long requests
             # retain the release runner's original shape selection and full context.
-            fits = (run.width == blocks(request.tokens, request.limit)
-                    # Width four prepares the 4096-row streaming plan. The native
-                    # decision uses real tokens, including when a chat arrives before ready.
+            low_memory = getattr(self.args, 'split_low_memory_prefill', False)
+            fits = (run.width == blocks(request.tokens, request.limit, low_memory)
+                    # Width four uses direct reads. The lower range needs
+                    # buffered reads (or preload on a legacy runner).
                     and not (run.width == 4 and request.tokens < 3584)
                     and not (run.width > 4 and request.tokens % 1024 == 0)
                     and (not run.ready_at or time.monotonic() - run.ready_at < 80))

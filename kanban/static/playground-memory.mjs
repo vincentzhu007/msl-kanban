@@ -15,9 +15,9 @@ const unitNote = '进程 RSS 与 NPU 共享缓冲区可能重叠，请勿相加�
 const gib = bytes => Number.isFinite(bytes) && bytes > 0 ? (bytes / 2 ** 30).toFixed(2) + ' GiB' : '—';
 
 export function memoryPanel($, load) {
-  let supported = false, trace = [], epoch = 0, timer, blocks = 0, deferred = false;
+  let supported = false, trace = [], epoch = 0, timer, blocks = 0, deferred = false, nextTurn = false;
   function streamingNote(sample) {
-    return `长提示词按需读取专家，使用 ${sample.native_slots} 个缓存槽位。` + unitNote;
+    return `按需读取专家，使用 ${sample.native_slots} 个缓存槽位。` + unitNote;
   }
   function paint(sample, source) {
     $('memory-source').textContent = source;
@@ -51,7 +51,7 @@ export function memoryPanel($, load) {
       deferred = true;
       return;
     }
-    $('preload-state').textContent = '正在预加载模型和专家…';
+    $('preload-state').textContent = '正在准备模型…';
     try {
       const result = await load(blocks);
       if (run !== epoch) return;
@@ -59,7 +59,7 @@ export function memoryPanel($, load) {
       $('preload-state').textContent = '模型和专家已就绪';
       trace = (result.loading || []).filter(Number.isFinite).slice(-180);
       if (result.memory?.rss_kib) trace.push(result.memory.rss_kib);
-      paint(result.memory, '预加载采样');
+      paint(result.memory, nextTurn ? '下一轮预加载' : '预加载采样');
       if (result.memory?.streaming) {
         $('preload-state').textContent = '模型已就绪 · 专家按需读取';
         $('memory-note').textContent = streamingNote(result.memory);
@@ -82,19 +82,25 @@ export function memoryPanel($, load) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && deferred) warm();
   });
+  function newChat() {
+    if (!supported) return;
+    blocks = 0;
+    nextTurn = false;
+    trace = [];
+    $('memory-note').textContent = '每轮结束后预加载下一轮，空闲约 90 秒后释放。' + unitNote;
+    paint(null, '真机采样');
+    warm();
+  }
   return {
+    newChat,
     connect(model) {
       invalidate();
-      blocks = 0;
-      trace = [];
       supported = !!(model?.preload && model.memory);
       $('footprint').hidden = !model;
       $('footprint').dataset.live = String(supported);
       if (!model) return;
       if (supported) {
-        $('memory-note').textContent = '每轮结束后预加载下一轮，空闲约 90 秒后释放。' + unitNote;
-        paint(null, '真机采样');
-        warm();
+        newChat();
       } else {
         $('preload-state').textContent = '当前网关按需加载';
         $('memory-note').textContent = '网关暂未提供预加载和实时内存。图中为 9050 Pro 按需读取专家的实测样例（4,096 输入 / 512 输出），与本轮对话无关。' + unitNote;
@@ -122,6 +128,7 @@ export function memoryPanel($, load) {
       if (!supported) return;
       if (metrics) {
         blocks = metrics.next_blocks || 0;
+        nextTurn = true;
         warm();
       } else {
         retry('本轮已中断');

@@ -499,7 +499,10 @@ $('choose-qwen4b').onclick = () => {
   $('modes').querySelector('[data-mode="chat"]').click();
   $('load-model').scrollIntoView({block:'nearest'});
 };
-$('clear').onclick = reset;
+$('clear').onclick = () => {
+  reset();
+  footprint.newChat();
+};
 function forget() {
   $('standby').hidden = false;
   session = ''; from = null; $('screen').hidden = true; $('screen').removeAttribute('src');

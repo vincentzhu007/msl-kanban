@@ -38,6 +38,7 @@ test('launch and next turn prime experts without sending messages', async t => {
   panel.finish({next_blocks:3});
   await Promise.resolve();
   assert.deepEqual(calls, [0, 3]);
+  assert.equal($('memory-source').textContent, '下一轮预加载');
 });
 
 test('legacy catalog keeps the measurement separate from actual replies', t => {
@@ -96,4 +97,29 @@ test('streamed experts are not shown as a primed cache', async t => {
   assert.equal($('experts').textContent, '按需读取');
   assert.match($('memory-note').textContent, /800/);
   assert.equal($('memory-phase').textContent, '预填充');
+});
+
+test('short standby and next-turn memory are labeled independently', async t => {
+  const ring = {rss_kib:1643704, peak_kib:1696548, phase:'ready', experts:0, streaming:true, native_slots:1248};
+  const {panel, $} = setup(t, async width => width === 0 ? {...ready, memory:ring} : ready);
+  panel.connect(model);
+  await Promise.resolve();
+  assert.match($('memory-note').textContent, /1248/);
+  assert.doesNotMatch($('memory-note').textContent, /长提示词/);
+  panel.begin();
+  panel.sample({...ring, phase:'done', peak_kib:2008148});
+  assert.equal($('rss-peak').textContent, '1.92 GiB');
+  document.hidden = true;
+  panel.finish({next_blocks:1});
+  assert.equal($('memory-source').textContent, '本轮结束');
+  document.hidden = false;
+  document.visibilitychange();
+  await Promise.resolve();
+  assert.equal($('memory-source').textContent, '下一轮预加载');
+  assert.equal($('experts').textContent, '6,400');
+  panel.newChat();
+  await Promise.resolve();
+  assert.equal($('memory-source').textContent, '预加载采样');
+  assert.match($('memory-note').textContent, /1248/);
+  assert.equal($('experts').textContent, '按需读取');
 });
