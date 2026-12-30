@@ -10,14 +10,16 @@
 <article id="qwen35-card" class="experience-card" aria-labelledby="qwen35-name">
   <div>
     <strong id="qwen35-name">Qwen3.5-35B-A3B</strong>
-    <p>麒麟 9050 Pro · S16S2 G128 · Top-8 · DFlash · 在线版 258aa99209</p>
+    <p>麒麟 9050 Pro · S16S2 G128 · Top-8 · DFlash · 模型包 258aa99209</p>
     <details>
       <summary>查看真机实测与输入限制</summary>
       <p>最多输入 8,192 个 token（含模板），单次最多生成 1,024 个。每轮重新处理对话历史。历史过长或输入长度与预加载规格不匹配时，按实际长度加载。</p>
+      <p><strong>12 月 30 日真机实测 · 专家按需读取</strong><br>
+        4,096 输入 / 512 输出 · 加载 2.11 秒 · 预填充 2.87 秒（1,426 token/s）· 解码 47.93 token/s · 峰值 RSS 3.77 GiB</p>
       <label for="qwen35-run">历史实测 · 2026-12-28 · 版本 553adc2925</label>
       <select id="qwen35-run"></select>
       <output for="qwen35-run" id="qwen35-stats"></output>
-      <p>历史记录使用另一版模型包。当前版本的加载、预填充和解码数据随回复显示。</p>
+      <p>以上是单次实测。当前网关的本轮耗时随回复显示。</p>
     </details>
   </div>
   <button id="choose-qwen35" type="button" disabled>切换到 9050 Pro</button>

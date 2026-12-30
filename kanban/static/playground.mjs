@@ -91,7 +91,11 @@ function formatMetrics({input_tokens, rows, load_ms, prefill_ms, decode_tps, pre
   if (Number.isFinite(first_ms)) values.push(`首段等待 ${(first_ms / 1000).toFixed(2)} 秒`);
   if (input_tokens && rows) values.push(`输入 ${input_tokens} → ${rows} 行`);
   if (Number.isFinite(load_ms)) values.push(`${preloaded ? "预加载" : "加载"} ${(load_ms / 1000).toFixed(2)} 秒`);
-  if (Number.isFinite(prefill_ms)) values.push(`预填充 ${prefill_ms.toFixed(1)} 毫秒`);
+  if (Number.isFinite(prefill_ms)) {
+    const rate = input_tokens && prefill_ms > 0 ? `（${Math.round(input_tokens * 1000 / prefill_ms)} token/s）` : '';
+    values.push(`预填充 ${prefill_ms.toFixed(1)} 毫秒${rate}`);
+  }
+  if (memory?.streaming) values.push('专家按需读取');
   if (Number.isFinite(decode_tps)) values.push(`解码 ${decode_tps.toFixed(2)} token/s`);
   if (memory?.peak_kib > 0) values.push(`峰值 RSS ${(memory.peak_kib / 2 ** 20).toFixed(2)} GiB`);
   return values.join(' · ');

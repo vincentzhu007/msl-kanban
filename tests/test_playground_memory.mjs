@@ -82,3 +82,18 @@ test('hidden tabs defer preload and partial cache residency is labeled', async t
   assert.match($('memory-note').textContent, /252 KiB 未驻留/);
   assert.match($('preload-state').textContent, /部分驻留/);
 });
+
+test('streamed experts are not shown as a primed cache', async t => {
+  const ring = {rss_kib:1740708, peak_kib:1791732, phase:'ready', experts:0, streaming:true, native_slots:800};
+  const {panel, $} = setup(t, async () => ({...ready, memory:ring}));
+  panel.connect(model);
+  await Promise.resolve();
+  assert.match($('preload-state').textContent, /模型已就绪.*按需读取/);
+  assert.match($('memory-note').textContent, /800/);
+  assert.doesNotMatch($('memory-note').textContent, /缺页/);
+  panel.begin();
+  panel.sample({...ring, phase:'prefill'});
+  assert.equal($('experts').textContent, '按需读取');
+  assert.match($('memory-note').textContent, /800/);
+  assert.equal($('memory-phase').textContent, '预填充');
+});
