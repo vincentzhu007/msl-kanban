@@ -6,6 +6,10 @@ import time
 import threading
 
 
+class DeviceNotReadyError(RuntimeError):
+    """The device cannot provide a foreground session for the measurement."""
+
+
 def focused_window(dump):
     match = re.search(r'^Focus window:\s*(\d+)', dump, re.M)
     if not match:
@@ -42,7 +46,7 @@ def awake_device(serial, *, before_launch=None):
         if focus.startswith('SCBScreenLock'):
             bounds = re.search(r'\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]', focus)
             if not bounds:
-                raise RuntimeError('Cannot determine lock-screen dimensions')
+                raise DeviceNotReadyError('Cannot determine lock-screen dimensions')
             x, y, width, height = map(int, bounds.groups())
             shell('uitest', 'uiInput', 'swipe', str(x + width // 2),
                   str(y + height * 85 // 100), str(x + width // 2),
@@ -59,10 +63,10 @@ def awake_device(serial, *, before_launch=None):
                 break
             time.sleep(1)
         else:
-            raise RuntimeError('BinRunner is not foreground; device may require manual authentication')
+            raise DeviceNotReadyError('BinRunner is not foreground; device may require manual authentication')
         yield
         if errors:
-            raise RuntimeError('Device screen keepalive failed; discard measurement') from errors[0]
+            raise DeviceNotReadyError('Device screen keepalive failed; discard measurement') from errors[0]
     finally:
         stop.set()
         if keeper.is_alive():

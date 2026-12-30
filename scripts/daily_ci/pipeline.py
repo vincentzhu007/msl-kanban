@@ -1,6 +1,7 @@
 """Consume a verified MSL daily package and run the existing frozen-model recipe."""
 import contextlib
 import copy
+import errno
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import json
@@ -20,7 +21,7 @@ import uuid
 
 from bench_common.runner import EarlyEOSError
 from recipe_ci.execution import DeviceBusyError, device_lease, execute
-from recipe_ci.device_ready import awake_device
+from recipe_ci.device_ready import DeviceNotReadyError, awake_device
 from recipe_ci.planner import resolve, write_new
 from recipe_ci.recipe import load, digest, sha256_file, require
 from recipe_ci.results import summarize_recipe, unstable_baseline_warning
@@ -543,6 +544,23 @@ def deploy_files(env, config, task, probe, regenerated, transport, *, fixed_mode
                      cwd=env['binrunner'], size_bytes=deployed.stat().st_size)
 
 
+def blocked_reason(error, stage):
+    """Public explanations only. An arbitrary export or measurement error is a failure."""
+    if isinstance(error, DeviceBusyError):
+        return '测试真机被其他任务占用，等待超时。'
+    if isinstance(error, DeviceOfflineError):
+        return '测试真机离线，HDC 无法连接。'
+    if isinstance(error, DeviceNotReadyError):
+        return '无法保持 BinRunner 在前台，请检查设备解锁状态和系统弹窗。'
+    if isinstance(error, EnvironmentCheckError):
+        return str(error)
+    if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT):
+        return '磁盘空间或配额不足。'
+    if stage in ('WAIT_DEVICE', 'ENV_CHECK') and isinstance(error, (OSError, subprocess.SubprocessError)):
+        return '设备环境检查未完成，请检查 HDC、设备连接和运行依赖。'
+    return None
+
+
 def run(repo, recipe_path, config, day, force=False):
     recipe = load(recipe_path)
     if requires_safe_norestart(config, recipe['id']) and 'environment' not in config:
@@ -654,7 +672,8 @@ def run(repo, recipe_path, config, day, force=False):
                 write_json(task / 'environment.json', env)
                 write_json(task / 'recipe.json', recipe)
                 processes = device_output(env, ['ps', '-A', '-o', 'PID,COMM'])
-                require(not conflicting_workers(processes), 'Device worker still running')
+                if conflicting_workers(processes):
+                    raise EnvironmentCheckError('部署前检测到设备已有运行中的测试进程，未抢占设备。')
                 update(stage='DEPLOY')
                 with awake_device(env['device']['serial']):
                     deploy_files(env, config, task, probe, regenerated, transport,
@@ -673,14 +692,12 @@ def run(repo, recipe_path, config, day, force=False):
             return 0
     except Exception as error:
         # Full errors stay on dog; the public status contains only stage and exception type.
-        (task / 'error.txt').write_text(str(error))
-        if isinstance(error, EarlyEOSError):
-            reason = str(error)
-        elif isinstance(error, DeviceBusyError):
-            reason = '测试真机被其他任务占用，等待超时；未抢占设备，未执行测量。'
-        elif isinstance(error, DeviceOfflineError):
-            reason = '测试真机离线（hdc 无法连接），未执行测量，未发布新的性能结果。'
-        elif isinstance(error, EnvironmentCheckError):
+        with contextlib.suppress(OSError):
+            (task / 'error.txt').write_text(str(error))
+        blocked = blocked_reason(error, status['stage'])
+        if blocked:
+            reason = blocked
+        elif isinstance(error, EarlyEOSError):
             reason = str(error)
         elif status['stage'] == 'ENV_CHECK':
             reason = '环境检查失败，请检查设备连接、解锁状态和 BinRunner 前台窗口。'
@@ -690,7 +707,7 @@ def run(repo, recipe_path, config, day, force=False):
             reason = '记录 toolchain / BinRunner 版本失败；完整日志保存在 dog。'
         else:
             reason = '任务未通过校验，未发布新的性能结果。'
-        update(status='FAILED', error_type=type(error).__name__, reason=reason)
+        update(status='BLOCKED' if blocked else 'FAILED', error_type=type(error).__name__, reason=reason)
         print(f'Daily failed at {status["stage"]}: {error}', flush=True)
         return 1
     finally:

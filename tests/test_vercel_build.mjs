@@ -40,8 +40,8 @@ test('clean Vercel build includes every local JavaScript module dependency', () 
     const detail = read('detail.html');
     assert.equal(visible, sourceVisible);
     assert.match(visible, /export const AUTO_REFRESH_MS = 15 \* 60 \* 1000/);
-    assert.match(visible, /jobs: 0/);
-    assert.match(sourceVisible, /jobs: 0/);
+    assert.match(visible, /jobs: 30_000/);
+    assert.ok(existsSync(join(output, 'daily-live.mjs')));
     assert.doesNotMatch(app, /setInterval/);
     assert.doesNotMatch(summary, /setInterval/);
     assert.doesNotMatch(app, /60 秒/);

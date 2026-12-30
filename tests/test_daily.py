@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from daily_ci.pipeline import DeviceOfflineError, device_output, select_build, safe_extract, download, public_result, run, ensure_forward, record_blocked, prepare_llama
 from recipe_ci.recipe import comparison_key, load
+from daily_ci.env_check import EnvironmentCheckError
+from daily_ci.pipeline import blocked_reason
+from recipe_ci.device_ready import DeviceNotReadyError
+from recipe_ci.execution import DeviceBusyError
 
 
 class DailyTests(unittest.TestCase):
@@ -165,6 +169,23 @@ class DailyTests(unittest.TestCase):
         tasks = [path for path in (root / 'tasks').iterdir() if path != historical]
         self.assertEqual(len(tasks), 1)
         return code, tasks[0], historical, root
+
+    def test_environment_block_is_published_without_a_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            error = EnvironmentCheckError('模型导出目录可用空间不足')
+            code, task, _, _ = self._drive_until_export(tmp, error)
+            self.assertNotEqual(code, 0)
+            public = Path(tmp) / 'repo' / 'kanban'
+            status = json.loads(next((public / 'jobs').glob('*.json')).read_text())
+            self.assertEqual((status['status'], status['reason']), ('BLOCKED', str(error)))
+            self.assertFalse((public / 'data').exists())
+
+    def test_only_known_device_errors_are_blocked(self):
+        for error in (DeviceBusyError, DeviceOfflineError, DeviceNotReadyError):
+            reason = blocked_reason(error('private serial'), 'DEPLOY')
+            self.assertTrue(reason)
+            self.assertNotIn('private serial', reason)
+        self.assertIsNone(blocked_reason(RuntimeError('bad model'), 'DEPLOY'))
 
     def test_failed_export_drops_partial_model_before_the_next_recipe(self):
         with tempfile.TemporaryDirectory() as tmp:

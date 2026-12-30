@@ -1,7 +1,7 @@
 export const AUTO_REFRESH_MS = 15 * 60 * 1000;
 
 export function autoRefreshTargets() {
-  return { runs: AUTO_REFRESH_MS, jobs: 0 };
+  return { runs: AUTO_REFRESH_MS, jobs: 30_000 };
 }
 
 export function bindAutoRefresh(refresh, intervalMs = AUTO_REFRESH_MS, doc = globalThis.document) {

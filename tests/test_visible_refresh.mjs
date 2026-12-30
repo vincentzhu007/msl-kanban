@@ -37,9 +37,9 @@ test.afterEach(() => {
   mock.timers.reset();
 });
 
-test('job polling is off and result refresh is 15 minutes', () => {
+test('jobs refresh every 30 seconds independently of performance results', () => {
   assert.equal(AUTO_REFRESH_MS, FIFTEEN);
-  assert.deepEqual(autoRefreshTargets(), { runs: FIFTEEN, jobs: 0 });
+  assert.deepEqual(autoRefreshTargets(), { runs: FIFTEEN, jobs: 30_000 });
   assert.notEqual(autoRefreshTargets().runs, 60000);
 });
 
@@ -173,12 +173,13 @@ test('cleanup ignores later timers and visibility changes', async () => {
   assert.equal(doc.listenerCount(), 0);
 });
 
-test('homepage and detail keep result refresh and drop job polling', () => {
+test('homepage and detail poll jobs separately from results', () => {
   const summary = readFileSync(new URL('../kanban/static/summary.js', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../kanban/static/app.js', import.meta.url), 'utf8');
   assert.match(summary, /bindAutoRefresh\(\(\) => refresh\('runs'\), refreshPolicy\.runs\)/);
   assert.match(summary, /fetch\('\/api\/runs'\)/);
   assert.match(summary, /fetch\('\/api\/jobs'\)/);
+  assert.match(summary, /bindAutoRefresh\(\(\) => refresh\('jobs'\), refreshPolicy\.jobs\)/);
   assert.doesNotMatch(summary, /setInterval/);
   assert.match(app, /bindAutoRefresh\(refresh, refreshPolicy\.runs\)/);
   assert.match(app, /bindAutoRefresh\(refreshJobs, refreshPolicy\.jobs\)/);

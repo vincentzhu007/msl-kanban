@@ -18,6 +18,7 @@ import zipfile
 from pathlib import Path
 
 from recipe_ci.recipe import require, sha256_file, digest, validate
+from .env_check import check_space
 
 
 def extract_zip(archive, destination):
@@ -139,8 +140,7 @@ def prepare_export_environment(settings):
     minimum = extra.get('tmpdir_minimum_free_bytes', 0)
     if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0:
         raise ValueError('tmpdir free-byte floor must be a non-negative int')
-    if shutil.disk_usage(root).free < minimum:
-        raise RuntimeError('insufficient free space on /tmp for daily export')
+    check_space(root, minimum, '导出临时目录')
     prepend = extra.get('prepend_path') or []
     if not isinstance(prepend, list) or not prepend or not all(
             isinstance(item, str) and item.startswith('/') and '..' not in Path(item).parts for item in prepend):
@@ -206,8 +206,7 @@ def export_model(repo, recipe, env, config, task, build, run_command, write_json
     source = Path(settings['source_model'])
     manifest = source_manifest(source)
     write_json(task / 'source-model-manifest.json', manifest)
-    require(shutil.disk_usage(task).free >= settings.get('minimum_free_bytes', 12 * 1024**3),
-            'Insufficient free space for daily model export')
+    check_space(task, settings.get('minimum_free_bytes', 12 * 1024**3), '模型导出目录')
     package = task / 'package'
     def one(pattern):
         paths = list(package.glob(pattern))

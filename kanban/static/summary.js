@@ -1,4 +1,5 @@
 import {updateTrends} from './trends.js';
+import {jobLoader, statusLabel} from './daily-live.mjs';
 import {netPssKind} from './ram-method.mjs';
 import {visibleAuditText} from './audit-view.mjs';
 import {mobileKanbanRecords, dailyTaskSummary, selectDaily, tpotP90, prefillSpeed, quantizationLabel, buildVersionLink} from './summary-model.mjs';
@@ -7,8 +8,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (v, scale=1, digits=2) => typeof v === 'number' && Number.isFinite(v) ? (v/scale).toFixed(digits) : '—';
 const time = v => v ? new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}) : '—';
-const names = {SUCCEEDED:'成功',FAILED:'失败',BLOCKED:'依赖阻塞',SKIPPED:'复用已有结果',NO_BUILD:'暂无发布件',CANCELLED:'已取消',RUNNING:'运行中'};
-const badge = j => `<span class="task-state ${j.status === 'SUCCEEDED' ? 'success' : 'pending'}">${esc(names[j.status] || j.status)}</span>`;
+const badge = j => `<span class="task-state ${j.status === 'SUCCEEDED' ? 'success' : 'pending'}">${esc(statusLabel(j))}</span>`;
 function row(item) {
   const {run:r,latest:j,measured} = item;
   const status = `${badge(j)}<small>任务 ${esc(time(j.started_at))}</small>`;
@@ -28,13 +28,22 @@ function row(item) {
 }
 let records = [], tasks = [], audits = [];
 let selectedDate = new URL(location.href).searchParams.get('date') || '';
+let followLatest = !selectedDate;
+let stale = false;
+const loadJobs = jobLoader(() => fetch('/api/jobs'));
 function render() {
-    const {dates,date,jobs,items} = selectDaily(records,tasks,selectedDate);
+    const {dates,date,jobs,items} = selectDaily(records,tasks,followLatest ? '' : selectedDate);
     selectedDate = date;
     const summary = dailyTaskSummary(jobs);
     const cards = [['total','用例总数',''],['SUCCEEDED','成功','success'],['FAILED','失败','failure'],['BLOCKED','阻塞','blocked'],['RUNNING','运行中','running']];
     $('daily-status-cards').innerHTML = cards.map(([key,label,tone]) => `<div class="daily-status-card ${tone}"><span>${label}</span><strong>${key==='total'?summary.total:summary.counts[key]}</strong></div>`).join('');
     const extra = [['SKIPPED','复用结果'],['NO_BUILD','暂无发布件'],['CANCELLED','已取消'],['OTHER','其他状态']].filter(([key])=>summary.counts[key]).map(([key,label])=>`${label} ${summary.counts[key]} 项`);
+    const queued = items.filter(({latest}) => latest.stage === 'QUEUED' && latest.status === 'RUNNING').length;
+    const executing = items.filter(({latest}) => latest.stage === 'IN_PROGRESS' && latest.status === 'RUNNING').length;
+    const syncing = items.filter(({latest}) => latest.stage === 'PUBLISH' && latest.status === 'RUNNING').length;
+    if (queued || executing) extra.unshift(`排队 ${queued} 项 · 执行中 ${executing} 项`);
+    if (syncing) extra.push(`等待同步 ${syncing} 项`);
+    if (stale) extra.push('调度状态暂不可用，任务信息可能滞后');
     $('daily-status-extra').textContent = extra.join(' · ');
     $('daily-status-note').textContent = `${date || '暂无日期'} · ${summary.total} 个用例，累计 ${summary.attempts} 次任务记录。每个用例按当天最新一次状态统计；重跑不重复计数，复用结果不计为成功。`;
 
@@ -71,18 +80,32 @@ function auditBlock(record) {
 }
 async function refresh(scope) {
   const runsOnly = scope === 'runs';
+  if (scope === 'jobs') {
+    try {
+      const snapshot = await loadJobs();
+      const next = mobileKanbanRecords(snapshot.jobs);
+      if (snapshot.stale === stale && JSON.stringify(next) === JSON.stringify(tasks)) return;
+      stale = snapshot.stale;
+      tasks = next;
+    } catch {
+      stale = true;
+    }
+    render();
+    return;
+  }
   $('summary-refresh').disabled = true;
   try {
     const responses = await Promise.all([
       fetch('/api/runs'),
-      ...(runsOnly ? [] : [fetch('/api/jobs'), fetch('/api/audits')]),
+      ...(runsOnly ? [] : [loadJobs(), fetch('/api/audits')]),
     ]);
-    if (!responses[0].ok || (!runsOnly && !responses[1].ok)) throw Error('数据暂不可用');
+    if (!responses[0].ok) throw Error('数据暂不可用');
     const runs = mobileKanbanRecords(await responses[0].json());
     if (runsOnly) {
       records = runs;
     } else {
-      const jobs = mobileKanbanRecords(await responses[1].json());
+      const jobs = mobileKanbanRecords(responses[1].jobs);
+      stale = responses[1].stale;
       const auditRows = responses[2].ok ? await responses[2].json() : [];
       records = runs;
       tasks = jobs;
@@ -93,8 +116,13 @@ async function refresh(scope) {
   } catch (e) { $('summary-error').textContent = `加载失败：${e.message}。已有表格可能过期，请刷新重试。`; }
   finally { $('summary-refresh').disabled = false; }
 }
-$('summary-date').onchange = () => { selectedDate = $('summary-date').value; render(); };
+$('summary-date').onchange = () => {
+  followLatest = $('summary-date').selectedIndex === 0;
+  selectedDate = $('summary-date').value;
+  render();
+};
 $('summary-refresh').onclick = () => refresh();
 const refreshPolicy = autoRefreshTargets();
 refresh();
 bindAutoRefresh(() => refresh('runs'), refreshPolicy.runs);
+bindAutoRefresh(() => refresh('jobs'), refreshPolicy.jobs);

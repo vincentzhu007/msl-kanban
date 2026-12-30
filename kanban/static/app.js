@@ -1,5 +1,6 @@
 import {mobileKanbanRecords, prefillSpeed, quantizationLabel, buildVersionLink} from './summary-model.mjs';
 import {selectRecords} from './detail-filters.mjs';
+import {jobLoader, statusLabel} from './daily-live.mjs';
 import {baselineLabel, compareRamLines, netPssKind, ramComparable, RAM_MISMATCH} from './ram-method.mjs';
 import {autoRefreshTargets, bindAutoRefresh} from './visible-refresh.mjs';
 const refreshPolicy = autoRefreshTargets();
@@ -57,15 +58,15 @@ async function refresh(selectedId) {
 }
 $('run').onchange=showRecord;$('refresh').onclick=refresh;$('export').onclick=()=>{if(!current)return;let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));a.href=url;a.download='edge-slm-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('clear').onclick=()=>{local=[];localStorage.removeItem('edge-imports');refresh()};$('import').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>5e6)throw Error('文件不得超过 5 MB');let r=JSON.parse(await f.text());if(!r.spec||!r.timing||!Array.isArray(r.samples)||!r.samples.length)throw Error('需要 spec、timing 和非空 samples 字段，请参考导出格式');for(let k of ['total_ms','ttft_ms','decode_tps'])if(!Number.isFinite(r.timing[k]?.p90)||!Number.isFinite(r.timing[k]?.median))throw Error('缺少数值指标 '+k);r.id='import-'+Date.now();r.source=r.source||'手动导入 · 未验证';local.push(r);localStorage.setItem('edge-imports',JSON.stringify(local));await refresh(r.id)}catch(e){$('error').textContent='导入失败：'+e.message}finally{e.target.value=''}};refresh();bindAutoRefresh(refresh, refreshPolicy.runs);
 
+const loadJobs = jobLoader(() => fetch('/api/jobs'));
 async function refreshJobs(){
   try {
-    const response=await fetch('/api/jobs');
-    if(!response.ok)throw Error('任务记录不可用');
-    const jobs=mobileKanbanRecords(await response.json());
-    const names={SUCCEEDED:'评测成功',FAILED:'失败',SKIPPED:'已有有效结果',NO_BUILD:'暂无发布件',CANCELLED:'已取消',RUNNING:'运行中',BLOCKED:'依赖阻塞'};
-    $('jobs').innerHTML=jobs.sort((a,b)=>String(b.started_at).localeCompare(String(a.started_at))).slice(0,30).map(j=>{
+    const snapshot = await loadJobs();
+    const jobs = mobileKanbanRecords(snapshot.jobs);
+    const warning = snapshot.stale ? '<tr><td colspan="6">调度状态暂不可用，任务信息可能滞后</td></tr>' : '';
+    $('jobs').innerHTML=warning + jobs.sort((a,b)=>Date.parse(b.started_at)-Date.parse(a.started_at)).slice(0,30).map(j=>{
       const safe=/^https:\/\/github\.com\/vincentzhu007\/msl-kanban\/actions\/runs\/[0-9]+$/.test(j.task_url||'');
-      return `<tr><td>${esc(j.started_at)}</td><td>${esc(j.recipe_id||'—')}</td><td>${buildVersionLink(j,runs)}</td><td>${esc(names[j.status]||j.status)}${j.reason?`<br><small>${esc(j.reason)}</small>`:''}</td><td>${esc(j.stage)}</td><td>${safe?`<a href="${esc(j.task_url)}" target="_blank" rel="noopener">查看日志</a>`:'—'}</td></tr>`;
+      return `<tr><td>${esc(j.started_at)}</td><td>${esc(j.recipe_id||'—')}</td><td>${buildVersionLink(j,runs)}</td><td>${esc(statusLabel(j))}${j.reason?`<br><small>${esc(j.reason)}</small>`:''}</td><td>${esc(j.stage)}</td><td>${safe?`<a href="${esc(j.task_url)}" target="_blank" rel="noopener">查看日志</a>`:'—'}</td></tr>`;
     }).join('')||'<tr><td colspan="6">暂无 Daily 任务记录</td></tr>';
   } catch(e){$('jobs').innerHTML='<tr><td colspan="6">'+esc(e.message)+'</td></tr>'}
 }
