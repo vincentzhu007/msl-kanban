@@ -13,7 +13,8 @@ test('an outage keeps the last queue snapshot until the archive replaces it', as
   const snapshot = await workflowJobs(read([{name:'a',status:'queued'}]));
   let published = [];
   const load = jobLoader(async () => Response.json(published));
-  const request = t.mock.method(globalThis, 'fetch', async () => Response.json(snapshot));
+  const request = t.mock.method(globalThis, 'fetch', async url =>
+    url === '/api/daily-live' ? Response.json(snapshot) : new Response(null, {status:403}));
   assert.equal((await load()).jobs[0].stage, 'QUEUED');
   request.mock.mockImplementation(async () => { throw Error('offline'); });
   const cached = await load();
@@ -21,6 +22,17 @@ test('an outage keeps the last queue snapshot until the archive replaces it', as
   assert.equal(cached.jobs[0].stage, 'QUEUED');
   published = [archive];
   assert.deepEqual((await load()).jobs, [archive]);
+});
+
+test('public Actions API supplies execution status even when the edge quota is exhausted', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async url => {
+    assert.ok(url.startsWith('https://api.github.com/repos/vincentzhu007/msl-kanban/actions/'));
+    return Response.json(read([{name:'a',status:'in_progress'}])(url));
+  });
+  const load = jobLoader(async () => Response.json([]));
+  assert.equal((await load()).jobs[0].stage, 'IN_PROGRESS');
+  assert.equal((await load()).stale, false);
+  assert.equal(request.mock.callCount(), 2);
 });
 
 test('queue and execution count as running; an archived block overrides a failed action', async () => {

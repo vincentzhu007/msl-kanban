@@ -57,30 +57,39 @@ export function mergeJobs(archived, live) {
   return [...archived, ...live.filter(job => !published.has(key(job)))];
 }
 
-async function readJSON(url) {
+async function request(url) {
   const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(4000)});
   if (!response.ok) throw Error('调度状态暂不可用');
-  return response.json();
+  return response;
 }
 
-// A direct fallback must respect GitHub's anonymous request budget too.
+// Reserve more of the browser's anonymous API budget for transitions within a run.
 const snapshots = new Map();
-async function readPublic(url, ttl) {
+async function readPublic(url) {
   const cached = snapshots.get(url);
   if (cached && cached.expires > Date.now()) return cached.data;
-  const data = await readJSON(url);
-  snapshots.set(url, {data, expires: Date.now() + ttl * 1000});
+  const response = await request(url);
+  const data = await response.json();
+  const remaining = Number(response.headers.get('x-ratelimit-remaining'));
+  const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
+  const spacing = reset > Date.now() ? (reset - Date.now()) / Math.max(remaining - 2, 1) : 60_000;
+  const active = data.workflow_runs?.some(run => run.status !== 'completed');
+  // While a matrix is active, spend 3 out of 4 requests on its individual jobs.
+  const share = active ? 0.25 : data.jobs ? 0.75 : 1;
+  const ttl = Math.min(240_000, Math.max(30_000, spacing / share));
+  snapshots.set(url, {data, expires: Date.now() + ttl});
   return data;
 }
 
 async function liveJobs() {
   try {
-    const jobs = await readJSON('/api/daily-live');
+    // Shared edge addresses often exhaust GitHub's unauthenticated IP quota.
+    return await workflowJobs(readPublic);
+  } catch {
+    const response = await request('/api/daily-live');
+    const jobs = await response.json();
     if (!Array.isArray(jobs)) throw Error('Invalid response');
     return jobs;
-  } catch {
-    // Static deployments may have no Pages Functions. Use public GitHub data there.
-    return workflowJobs(readPublic);
   }
 }
 
