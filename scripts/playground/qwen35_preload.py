@@ -37,6 +37,8 @@ class Runner:
         self.job = None
         self.lease = lease
         command = f'{args.split_long_runner} {args.model_path} --raw '
+        if not getattr(args, 'split_native_cache', False):
+            command += '--mmap-misses '
         launch = subprocess.Popen
         if prompt:
             command += f'--tokens {prompt.limit} --prompt-file {lease.enter_context(stage_prompt(args.device, prompt.prompt))}'
@@ -65,6 +67,9 @@ class Runner:
                     self.log.extend(line)
                     if match := re.match(rb'\[pg-slabs\] bytes=(\d+)', line):
                         info['slab_bytes'] = int(match[1])
+                    elif match := re.match(rb'\[prefill\] preload=0 ring_blocks=(\d+) native_slots=(\d+)', line):
+                        # A streaming prefill allocates a ring. It never primes a file-backed expert cache.
+                        info.update(streaming=True, experts=0, ring_blocks=int(match[1]), native_slots=int(match[2]))
                     elif match := re.match(rb'\[pg-experts\] records=(\d+)', line):
                         info['experts'] = int(match[1])
                     elif match := re.match(rb'\[prime\] bytes=(\d+) missing_before=\d+ missing_after=(\d+)', line):
@@ -104,8 +109,10 @@ class Runner:
 
     def status(self):
         self.ready.wait(35)
-        if (not self.ready_at or self.finished.is_set() or not self.snapshot.get('experts')
-                or not self.snapshot.get('prime_bytes')):
+        sample = self.snapshot
+        streaming = sample.get('streaming') and sample.get('ring_blocks') and sample.get('native_slots')
+        primed = sample.get('experts') and sample.get('prime_bytes')
+        if not self.ready_at or self.finished.is_set() or not (streaming or primed):
             raise OSError('Preload unavailable')
         expires = max(0, int(self.ready_at + 80 - time.monotonic()))
         return {'state': 'ready', 'expires_in': expires, 'memory': self.snapshot, 'loading': self.loading}
@@ -159,6 +166,9 @@ class Preloader:
             # Leave a ten-second margin before native idle expiry. Long requests
             # retain the release runner's original shape selection and full context.
             fits = (run.width == blocks(request.tokens, request.limit)
+                    # Width four prepares the 4096-row streaming plan. The native
+                    # decision uses real tokens, including when a chat arrives before ready.
+                    and not (run.width == 4 and request.tokens < 3584)
                     and not (run.width > 4 and request.tokens % 1024 == 0)
                     and (not run.ready_at or time.monotonic() - run.ready_at < 80))
             generation.adopt(run.process)

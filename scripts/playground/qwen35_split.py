@@ -109,6 +109,10 @@ def read_report(code, stats):
     decode = re.search(rb'^\[stats\] decode: (\d+) tokens, total (\d+\.\d+) ms', stats, re.M)
     if manifest:
         metrics.update(input_tokens=int(manifest[1]), rows=int(manifest[2]))
+    # The long runner's manifest describes the 1024-row base graph.
+    wide = re.search(rb'^\[wide\] valid=\d+ width=(\d+) chunks=1\b', stats, re.M)
+    if wide and int(wide[1]):
+        metrics['rows'] = int(wide[1])
     actual = re.search(rb'^\[pg-input\] tokens=(\d+)', stats, re.M)
     if actual:
         metrics['input_tokens'] = int(actual[1])

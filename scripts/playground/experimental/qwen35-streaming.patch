@@ -1,0 +1,19 @@
+--- a/tools/qwen35_moe/runner.cc
++++ b/tools/qwen35_moe/runner.cc
+@@ -35,6 +35,7 @@
+ #include <string>
+ #include <vector>
+ #include "backend/qwen35_moe/kirin_moe.h"
++#include "backend/qwen35_moe/streaming_prefill.h"
+ #include "backend/qwen35_moe/decode_request.h"
+ #include "backend/qwen35_moe/qwen_tokenizer.h"
+ #include "pipeline/pipeline.h"
+@@ -242,6 +243,8 @@
+     if (input.bad() || prompt.empty() || prompt.size() > 131072) return Error("invalid prompt");
+     ids = encoder.Encode(prompt);
+     if (ids.empty() || ids.size() > planned || ids.size() <= capacity - 1024 ||
++        (opt.blocks == 4 && !qwen35::StreamingPrefill::Select(ids.size(), 1)) ||
++        (opt.blocks > 4 && ids.size() % 1024 == 0) ||
+         (compact && ids.size() + opt.count + 15 > 1536)) return Error("prompt does not fit");
+     qwen35::BindPrompt(ids.size());
+     std::fprintf(stderr, "[pg-input] tokens=%zu\n", ids.size());

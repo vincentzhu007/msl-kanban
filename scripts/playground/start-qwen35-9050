@@ -1,0 +1,31 @@
+#!/bin/sh
+# Use the existing device host's environment. Keep the two supervised services separate.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PLAYGROUND_QWEN35_SPLIT_PORT="${PLAYGROUND_QWEN35_SPLIT_PORT:-18095}"
+case "${1:-gateway}" in
+  relay)
+    export PLAYGROUND_RELAY_PORT="${PLAYGROUND_RELAY_PORT:-18096}"
+    exec python3 "$here/temporary_ws_relay.py"
+    ;;
+  gateway) ;;
+  *) echo "Usage: $0 [gateway|relay]" >&2; exit 2 ;;
+esac
+: "${DEVICE:?Set DEVICE to the 9050 Pro HDC target}" "${BR_PORT:?Set BR_PORT to its BinRunner port}"
+: "${BINRUNNER:?Set BINRUNNER}" "${LEASE_DIR:?Set LEASE_DIR}" "${MODEL_PATH:?Set MODEL_PATH}" "${TOKENIZER:?Set TOKENIZER}"
+
+# The existing model can be reused. A legacy executable cannot start a streaming standby.
+digest=3c7b243d5887c4a48cec84187b3c286d833d1e4d9cf43f812c1ed35d6048f7b3
+name=qpg3c7b243d5887c4a4
+bin=data/storage/el2/base/haps/entry/files/bin
+actual=$(hdc -t "$DEVICE" shell -b com.example.binrunner "cd $bin && sha256sum $name")
+if [ "${actual%% *}" != "$digest" ]; then
+  echo "Missing or incorrect $name on the selected phone. See docs/PLAYGROUND.md." >&2
+  exit 1
+fi
+
+exec python3 -u "$here/mslite-serve" --listen-port "$PLAYGROUND_QWEN35_SPLIT_PORT" \
+  --phone-type kirin9050-pro --device "$DEVICE" --port "$BR_PORT" \
+  --binrunner "$BINRUNNER" --lease-dir "$LEASE_DIR" --tokenizer "$TOKENIZER" \
+  --model-id Qwen3.5-35B-A3B --model-path "$MODEL_PATH" \
+  --split-long-runner "bin/$name" --split-preload

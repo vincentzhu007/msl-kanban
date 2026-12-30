@@ -102,7 +102,7 @@ class PreloadTests(unittest.TestCase):
             start.assert_called_once()
 
     def test_mismatch_and_expiry_retire_before_cold_launch(self):
-        for tokens, age, width in [(498, 0, 0), (25, 82, 0), (8192, 0, 8)]:
+        for tokens, age, width in [(498, 0, 0), (25, 82, 0), (3583, 0, 4), (8192, 0, 8)]:
             run = Mock(width=width, ready_at=time.monotonic() - age)
             run.finished.is_set.return_value = False
             self.pool.standby = run
@@ -112,6 +112,49 @@ class PreloadTests(unittest.TestCase):
                 run.retire.assert_called_once_with('phone')
                 stage.assert_not_called()
                 start.assert_called_once_with(None, request, self.gen)
+
+    def test_streaming_standby_needs_no_prime_and_respects_cache_policy(self):
+        for native in (True, False):
+            with self.subTest(native=native):
+                self.args.split_native_cache = native
+                stop = threading.Event()
+
+                @contextmanager
+                def diagnostics():
+                    def lines():
+                        yield b'[prefill] preload=0 ring_blocks=12 native_slots=800\n'
+                        yield b'[pg-memory] ready 1740708 1791732\n'
+                        yield b'[pg-ready] rows=4096\n'
+                        stop.wait(5)
+                    yield lines()
+
+                proc = Mock(stderr=diagnostics(), stdout=io.BytesIO(b''), returncode=0)
+                with patch('subprocess.Popen', return_value=proc) as start:
+                    run = self.pool.load(4)
+                    try:
+                        mem = run.status()['memory']
+                        self.assertTrue(mem['streaming'])
+                        self.assertEqual((mem['experts'], mem['ring_blocks'], mem['native_slots']), (0, 12, 800))
+                        self.assertNotIn('prime_bytes', mem)
+                        self.assertEqual('--mmap-misses' in start.call_args.args[0][-1], not native)
+                    finally:
+                        stop.set()
+                        self.assertTrue(run.finished.wait(5))
+
+    def test_streaming_boundary_and_manifest(self):
+        for n in (3584, 4096):
+            run = Mock(width=4, ready_at=None)
+            run.finished.is_set.return_value = False
+            self.pool.standby = run
+            with patch.object(preload, 'stage_prompt') as stage:
+                self.pool.complete(Request(b'prompt', 512, n), self.gen, Mock())
+                stage.assert_called_once()
+                run.retire.assert_not_called()
+        log = (b'[wide] valid=4096 width=4096 chunks=1 expert_rows=32768\n'
+               b'[manifest] tokens=4096 rows=1024 bank_offset=123\n[pg-input] tokens=3584\n'
+               b'[finish reason] EOS\nexit=0 timedOut=false timeoutSec=240\n')
+        reason, metrics = preload.read_report(0, log)
+        self.assertEqual((metrics['input_tokens'], metrics['rows']), (3584, 4096))
 
     def test_failed_checksum_does_not_publish_job(self):
         job = 'pg-' + 'e' * 32 + '.job'
