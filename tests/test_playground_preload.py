@@ -39,6 +39,53 @@ class PreloadTests(unittest.TestCase):
         self.assertEqual(preload.blocks(1024, 497), 0)
         self.assertEqual(preload.blocks(1024, 498), 1)
 
+    def test_low_memory_standby_uses_actual_tokens_and_output_budget(self):
+        self.args.split_low_memory_prefill = True
+        self.assertEqual(preload.blocks(511, 64, True), 0)
+        self.assertEqual(preload.blocks(512, 64, True), 1)
+        self.assertIsNone(preload.blocks(498, 1024, True))
+        for width, tokens, limit, fits in [
+                (0, 497, 1024, True), (0, 511, 64, True), (0, 512, 64, False),
+                (1, 498, 1024, False), (1, 512, 1024, True), (3, 3072, 1024, True),
+                (4, 3073, 1024, False), (4, 3584, 1024, True), (5, 4097, 1024, True)]:
+            with self.subTest(width=width, tokens=tokens):
+                run = Mock(width=width, ready_at=None)
+                run.finished.is_set.return_value = False
+                self.pool.standby = run
+                request = Request(b'full history', limit, tokens)
+                with patch.object(self.pool, 'start') as start, patch.object(preload, 'stage_prompt') as stage:
+                    self.pool.complete(request, self.gen, Mock())
+                    if fits:
+                        stage.assert_called_once()
+                        run.retire.assert_not_called()
+                        start.assert_not_called()
+                    else:
+                        run.retire.assert_called_once_with('phone')
+                        stage.assert_not_called()
+                        start.assert_called_once_with(None, request, self.gen)
+
+    def test_new_chat_releases_previous_large_standby(self):
+        run = Mock(width=2, ready_at=time.monotonic())
+        run.finished.is_set.side_effect = [False, True]
+        self.pool.standby = run
+        with patch.object(self.pool, 'start') as start:
+            self.pool.load(0)
+            run.retire.assert_called_once_with('phone')
+            start.assert_called_once_with(0)
+
+    def test_low_memory_runner_flag_for_standby_and_cold(self):
+        for enabled in (False, True):
+            self.args.split_low_memory_prefill = enabled
+            with patch('subprocess.Popen') as launch, patch.object(preload, 'stage_prompt'), patch('threading.Thread'):
+                lease = MagicMock()
+                preload.Runner(self.args, lease, 0)
+                generation = Mock()
+                preload.Runner(self.args, lease, None, Request(b'hello', 1024, 8), generation)
+                for call in (launch, generation.launch):
+                    command = call.call_args.args[0][-1]
+                    self.assertEqual('--low-memory-prefill' in command, enabled)
+                    self.assertIn('--mmap-misses', command)
+
     def test_lease_spans_standby_and_generation(self):
         leased = threading.Event()
         consume = threading.Event()

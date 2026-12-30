@@ -1,19 +1,40 @@
 --- a/tools/qwen35_moe/runner.cc
 +++ b/tools/qwen35_moe/runner.cc
-@@ -35,6 +35,7 @@
- #include <string>
- #include <vector>
- #include "backend/qwen35_moe/kirin_moe.h"
-+#include "backend/qwen35_moe/streaming_prefill.h"
- #include "backend/qwen35_moe/decode_request.h"
- #include "backend/qwen35_moe/qwen_tokenizer.h"
- #include "pipeline/pipeline.h"
-@@ -242,6 +243,8 @@
+@@ -207,7 +207,10 @@
+   const size_t capacity = waiting ? std::max<size_t>(1, opt.blocks) * 1024 : ids.size();
+   if (waiting && !opt.blocks && !compact) return Error("missing compact graph");
+   // Above 4096 the aligned and unaligned schedules differ. Prepare the latter.
+-  const size_t planned = waiting && opt.blocks > 4 ? capacity - 1 : capacity;
++  // Reserve the short streaming ring before any text arrives. 511 and
++  // 1024 use the same S1024 graph, but only 511 selects the small ring.
++  const bool short_stream = waiting && compact && opt.low_memory_prefill;
++  const size_t planned = short_stream ? 511 : (waiting && opt.blocks > 4 ? capacity - 1 : capacity);
+   const int budget = waiting ? 1024 : opt.count;
+   qwen35::ConfigureOne(planned, budget);
+   if (!qwen35::RegisterKirinMoe(planned, budget, opt.audit, opt.trace, &error)) return Error(error);
+@@ -245,6 +248,9 @@
      if (input.bad() || prompt.empty() || prompt.size() > 131072) return Error("invalid prompt");
      ids = encoder.Encode(prompt);
      if (ids.empty() || ids.size() > planned || ids.size() <= capacity - 1024 ||
-+        (opt.blocks == 4 && !qwen35::StreamingPrefill::Select(ids.size(), 1)) ||
++        (opt.low_memory_prefill && opt.blocks == 1 && ids.size() < 512) ||
++        (opt.blocks == 4 && ids.size() < 3584) ||
 +        (opt.blocks > 4 && ids.size() % 1024 == 0) ||
          (compact && ids.size() + opt.count + 15 > 1536)) return Error("prompt does not fit");
      qwen35::BindPrompt(ids.size());
      std::fprintf(stderr, "[pg-input] tokens=%zu\n", ids.size());
+--- a/src/backend/qwen35_moe/s4_stream_engine.h
++++ b/src/backend/qwen35_moe/s4_stream_engine.h
+@@ -1271,7 +1271,13 @@
+     if (streaming_.Enabled()) {
+       // Only a prefix is read ahead for short prompts. The router submits
+       // exact reads for the rest, including on the two initial DMA banks.
++      // A standby only knows the maximum length at Init. Pick the actual
++      // read-ahead depth now without changing the allocated ring or seeds.
+       seq_end_ = streaming_.sequential;
++      if (real_rows && real_rows < 512 && seq_end_ < kBlocksPerLayer) {
++        const bool compact = streaming_.keep == StreamingPrefill::kShortKeep;
++        seq_end_ = StreamingPrefill::Select(real_rows, 1, compact, true).sequential;
++      }
+       sparse_cold_ = seq_end_ < stream_hot_blocks_;
+     } else {
+       sparse_cold_ = sparse_cold_ && seq_end_ < stream_hot_blocks_;

@@ -15,8 +15,8 @@ esac
 : "${BINRUNNER:?Set BINRUNNER}" "${LEASE_DIR:?Set LEASE_DIR}" "${MODEL_PATH:?Set MODEL_PATH}" "${TOKENIZER:?Set TOKENIZER}"
 
 # The existing model can be reused. A legacy executable cannot start a streaming standby.
-digest=3c7b243d5887c4a48cec84187b3c286d833d1e4d9cf43f812c1ed35d6048f7b3
-name=qpg3c7b243d5887c4a4
+digest=9749ab990d3acf012b827bdc9d22b5e83d4053e0f7b01c5c6d245d6ba4762f4a
+name=qpg9749ab990d3acf01
 bin=data/storage/el2/base/haps/entry/files/bin
 actual=$(hdc -t "$DEVICE" shell -b com.example.binrunner "cd $bin && sha256sum $name")
 if [ "${actual%% *}" != "$digest" ]; then
@@ -28,4 +28,4 @@ exec python3 -u "$here/mslite-serve" --listen-port "$PLAYGROUND_QWEN35_SPLIT_POR
   --phone-type kirin9050-pro --device "$DEVICE" --port "$BR_PORT" \
   --binrunner "$BINRUNNER" --lease-dir "$LEASE_DIR" --tokenizer "$TOKENIZER" \
   --model-id Qwen3.5-35B-A3B --model-path "$MODEL_PATH" \
-  --split-long-runner "bin/$name" --split-preload
+  --split-long-runner "bin/$name" --split-preload --split-low-memory-prefill
