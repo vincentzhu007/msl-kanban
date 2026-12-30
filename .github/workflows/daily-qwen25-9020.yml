@@ -1,4 +1,5 @@
 name: Daily model evaluations
+run-name: ${{ inputs.date && format('Daily model evaluations [date={0}]', inputs.date) || 'Daily model evaluations' }}
 
 on:
   workflow_dispatch:
