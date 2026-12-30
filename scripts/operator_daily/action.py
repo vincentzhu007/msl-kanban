@@ -1,43 +1,46 @@
-"""Actions entry point. Commit a reviewed whitelist into a clean, current main worktree."""
+"""Operator Daily. Publish a verified whitelist with the model Daily Git Data API strategy."""
 
 import base64
 import os
-import subprocess
 import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.error import HTTPError
 
 from .board import completed, stage
 from .bridge import fetch
 from .common import BOARD, ZONE, cases, choose, release, require
+from .snapshot import DATA, api, blob_id, snapshot
 
-ROOT = BOARD.parents[1]
 
-
-def git(*args, cwd=ROOT, check=True):
-    env = os.environ.copy()
-    env.pop("ACTIONS_ID_TOKEN_REQUEST_TOKEN", None)
-    token = env.pop("GITHUB_TOKEN", None)
-    if token and args[0] in ("push", "fetch"):
-        basic = base64.b64encode(("x-access-token:" + token).encode()).decode()
-        if os.environ.get("GITHUB_ACTIONS") == "true":
-            print(f"::add-mask::{basic}", flush=True)
-        env.update(
-            # The trace pack exceeds Git's 1 MiB default. Avoid chunked POST
-            # through the runner proxy, and retry a stalled connection.
-            GIT_CONFIG_COUNT="3",
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
-            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic " + basic,
-            GIT_CONFIG_KEY_1="http.version",
-            GIT_CONFIG_VALUE_1="HTTP/1.1",
-            GIT_CONFIG_KEY_2="http.postBuffer",
-            GIT_CONFIG_VALUE_2=str(224 << 20),
-            GIT_HTTP_LOW_SPEED_LIMIT="256",
-            GIT_HTTP_LOW_SPEED_TIME="90",
-            GIT_TERMINAL_PROMPT="0",
-        )
-    return subprocess.run(["git", "-c", f"safe.directory={ROOT}", *args], cwd=cwd, env=env, check=check)
+def entries(dest, paths, uploaded):
+    # Git trees accept inline UTF-8. Binary PipeSim files need separate blobs.
+    for name in sorted(set(paths)):
+        data = (dest / name).read_bytes()
+        entry = {"path": DATA + name, "mode": "100644", "type": "blob"}
+        if name.endswith(".json"):
+            entry["content"] = data.decode()
+        else:
+            require(
+                name.startswith("traces/") and name.endswith(".gz"),
+                "Unexpected artifact",
+            )
+            oid = blob_id(data)
+            if oid not in uploaded:
+                if uploaded:
+                    time.sleep(1)  # Pace content creation on full runs.
+                blob = api(
+                    "POST",
+                    "/git/blobs",
+                    {"encoding": "base64", "content": base64.b64encode(data).decode()},
+                )
+                require(blob["sha"] == oid, "Uploaded artifact does not match")
+                uploaded.add(oid)
+                if len(uploaded) % 25 == 0:
+                    print(f"Uploaded {len(uploaded)} trace files", flush=True)
+            entry["sha"] = oid
+        yield entry
 
 
 def summary(text):
@@ -47,41 +50,54 @@ def summary(text):
 
 
 def publish(folder, job, build, force):
+    uploaded = set()
+    message = (
+        f"data: operator Daily {job['date']} {job['operator']} {build['commit'][:12]}"
+    )
     for attempt in range(4):
-        if git("fetch", "--no-tags", "--depth=1", "origin", "main", check=False).returncode:
-            time.sleep(10 * (attempt + 1))
-            continue
+        head = api("GET", "/git/ref/heads/main")["object"]["sha"]
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "main"
-            git("worktree", "add", "--detach", str(root), "FETCH_HEAD")
-            try:
-                dest = root / "kanban/operator-data"
-                paths, missing = stage(
-                    dest, folder, job["date"], build, job["operator"], force_id=job["run"] if force else None
-                )
-                if paths:
-                    git("add", "--", *sorted(set(paths)), cwd=dest)
-                    message = f"data: operator Daily {job['date']} {job['operator']} {build['commit'][:12]}"
-                    git(
-                        "-c",
-                        "user.name=github-actions[bot]",
-                        "-c",
-                        "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-                        "commit",
-                        "-m",
-                        message,
-                        cwd=root,
+            root = Path(tmp)
+            base = snapshot(root, head)
+            dest = root / DATA
+            paths, missing = stage(
+                dest,
+                folder,
+                job["date"],
+                build,
+                job["operator"],
+                force_id=job["run"] if force else None,
+            )
+            changes = list(entries(dest, paths, uploaded))
+        if changes:
+            tree = api("POST", "/git/trees", {"base_tree": base, "tree": changes})[
+                "sha"
+            ]
+            if tree != base:
+                commit = api(
+                    "POST",
+                    "/git/commits",
+                    {"message": message, "tree": tree, "parents": [head]},
+                )["sha"]
+                try:
+                    api(
+                        "PATCH", "/git/refs/heads/main", {"sha": commit, "force": False}
                     )
-                    if git("push", "origin", "HEAD:refs/heads/main", cwd=root, check=False).returncode:
-                        time.sleep(10 * (attempt + 1))
-                        continue
-                summary(f"已发布 {sum(p.startswith('runs/') for p in paths)} 个算子的完整数据。")
-                if missing:
-                    raise RuntimeError("未发布以下不完整的算子批次 " + " / ".join(missing))
-                return
-            finally:
-                git("worktree", "remove", "--force", str(root))
-    raise RuntimeError("Could not update main without overwriting changes")
+                except HTTPError as exc:
+                    if exc.code not in (409, 422) or attempt == 3:
+                        raise
+                    print(
+                        "Concurrent update; rebuilding catalog from latest main",
+                        flush=True,
+                    )
+                    continue
+                print("Published commit:", commit, flush=True)
+        summary(
+            f"已发布 {sum(p.startswith('runs/') for p in paths)} 个算子的完整数据。"
+        )
+        if missing:
+            raise RuntimeError("未发布以下不完整的算子批次 " + " / ".join(missing))
+        return
 
 
 def main():
@@ -98,7 +114,9 @@ def main():
     summary(
         f"### Kirin 9030 · {day} · {operator} · [{build['commit'][:12]}]({build['source_url'].rsplit('/', 1)[0]}/)"
     )
-    if not force and {c["operator"] for c in selected.values()} <= completed(BOARD, day, build):
+    if not force and {c["operator"] for c in selected.values()} <= completed(
+        BOARD, day, build
+    ):
         summary("相同归档已有完整实测，跳过。")
         return
     job = {

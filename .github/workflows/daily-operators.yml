@@ -48,12 +48,15 @@ jobs:
     runs-on: [self-hosted, dog, msl-kanban, container]
     timeout-minutes: 240
     steps:
-      - name: Checkout with the pinned repository helper
+      - name: Checkout from the model runner cache or GitHub API
         shell: bash
         env:
           CHECKOUT_SHA: ${{ github.sha }}
           CHECKOUT_REPOSITORY: ${{ github.repository }}
           CHECKOUT_REF_NAME: main
+          CHECKOUT_MAX_ATTEMPTS: "1"
+          CHECKOUT_ATTEMPT_TIMEOUT: "45"
+          CHECKOUT_ALLOW_URL_OVERRIDE: "0"
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -61,12 +64,23 @@ jobs:
           helper=$(mktemp)
           trap 'rm -f "$helper"' EXIT
           verify() { echo "65a056b948d2f378c97a545d51481f4f91a17858f51bfe36f2255fffab1e3b10  $helper" | sha256sum -c -; }
-          # The model workflow normally leaves a trusted copy on the same runner.
-          if ! cp scripts/ci/resilient_checkout.sh "$helper" 2>/dev/null || ! verify; then
-            curl --retry 5 --max-time 60 -fsSL "https://raw.githubusercontent.com/$CHECKOUT_REPOSITORY/$CHECKOUT_SHA/scripts/ci/resilient_checkout.sh" -o "$helper"
-            verify
+          # Prefer the exact model checkout. Do not spend the whole job retrying git transport.
+          if cp scripts/ci/resilient_checkout.sh "$helper" 2>/dev/null && verify && bash "$helper"; then
+            echo "OPERATOR_ROOT=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            exit 0
           fi
-          bash "$helper"
+          echo "Using GitHub Git Data API for $CHECKOUT_SHA"
+          source_path=scripts/operator_daily/snapshot.py
+          verify_snapshot() { echo "87a0a4772135881c17411b6060e08f38bb7b2e37703424c8b960486b0db31468  $helper" | sha256sum -c -; }
+          if ! cp "$source_path" "$helper" 2>/dev/null || ! verify_snapshot; then
+            printf 'Authorization: Bearer %s\n' "$GITHUB_TOKEN" | curl -q -fsS --retry 4 --retry-all-errors \
+              --max-time 45 -H @- -H 'Accept: application/vnd.github.raw+json' \
+              "https://api.github.com/repos/$CHECKOUT_REPOSITORY/contents/$source_path?ref=$CHECKOUT_SHA" -o "$helper"
+            verify_snapshot
+          fi
+          root=$(mktemp -d "$RUNNER_TEMP/operator-XXXXXXXX")
+          python3 -I "$helper" "$root"
+          echo "OPERATOR_ROOT=$root" >> "$GITHUB_ENV"
       - name: Measure packaged operators and publish complete groups
         env:
           DAILY_DATE: ${{ inputs.date }}
@@ -75,4 +89,6 @@ jobs:
           OPERATOR_DAILY_CERT: ${{ vars.OPERATOR_DAILY_CERT }}
           GITHUB_TOKEN: ${{ github.token }}
           PYTHONPATH: scripts
-        run: python3 -u -m operator_daily.action
+        run: |
+          cd "$OPERATOR_ROOT"
+          python3 -u -m operator_daily.action
