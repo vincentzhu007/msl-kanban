@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "id": "daily-20270101-f8167123-MsLMHeadS16S4-kirin9030",
+  "date": "2027-01-01",
+  "operator": "MsLMHeadS16S4",
+  "platform": "kirin9030",
+  "commit": "f81671237a2107ff2328ba6024acd3e48142559a",
+  "daily": {
+    "release_date": "2027-01-01",
+    "commit": "f81671237a2107ff2328ba6024acd3e48142559a",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202701/20270101/master_20270101014214_f81671237a2107ff2328ba6024acd3e48142559a_newest/lite/ohos_aarch64/",
+    "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "archive_sha256": "6037c948ad7d4822429fd4ae2064e5df2be6c5e0816bad78660ca15afd97b1e4",
+    "run_sha256": "86b158d27e990ffd2d36afeb091fa3e8b54957c7f84f9222e67ecb977ee7c590",
+    "packaged_platforms": [
+      "kirin9020",
+      "kirin9030",
+      "kirinx90"
+    ]
+  },
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 3 次预热 + 10 次实测",
+  "statistic": "hot-samples-median",
+  "measured_date": "2027-01-01",
+  "driver_commit": "a50e803363ad2544426257b0588d89bc5667235b",
+  "ddk_image": "sha256:bc6ca12aea0c1db5193be768c7c89cde472754d90472f0a8b34547e94b477cc4",
+  "cases": [
+    {
+      "id": "model-718a3fd29f02fed6",
+      "group": "Qwen3-4B",
+      "label": "选最后一行的词表投影 · M=1, K=2560, N=151936",
+      "spec": {
+        "inputs": [
+          {
+            "name": "w",
+            "shape": [
+              2560,
+              151936
+            ]
+          },
+          {
+            "name": "x",
+            "shape": [
+              1,
+              1,
+              2560
+            ]
+          }
+        ],
+        "attrs": {
+          "group_size": 128,
+          "skip": 0
+        }
+      },
+      "pytest_nodeid": "tests/ut/test_lm_head_s16_s4.py::TestMsLMHeadS16S4::test_s16s4[kirin9030-x_shape10-w_shape10-128-0-2.0]",
+      "model_step": "选最后一行的词表投影",
+      "ut_params": {
+        "platform": "kirin9030",
+        "x_shape": [
+          1,
+          1,
+          2560
+        ],
+        "w_shape": [
+          2560,
+          151936
+        ],
+        "group_size": 128,
+        "skip": 0,
+        "atol": 2.0
+      },
+      "omc_sha256": "6d56bb52aed099cafacc125ab9e134755b69f0d86757a85d4ad2def4fc696e41",
+      "measured_start": "2027-01-01T01:33:32.467820+00:00",
+      "ut_sha256": "bb0f385151248fdb43373145f99bb1600e875446e406ceac052f6a63555d73b7",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "09:31:05.939327",
+              3615.0,
+              3870.625
+            ],
+            [
+              "09:31:05.949769",
+              3627.0,
+              3881.563
+            ],
+            [
+              "09:31:05.949772",
+              3635.0,
+              3878.75
+            ],
+            [
+              "09:31:05.949772",
+              3644.0,
+              3878.282
+            ],
+            [
+              "09:31:05.960105",
+              3663.0,
+              3925.7819999999997
+            ],
+            [
+              "09:31:05.960108",
+              3669.0,
+              3922.969
+            ],
+            [
+              "09:31:05.960109",
+              3634.0,
+              4012.0310000000004
+            ],
+            [
+              "09:31:05.970531",
+              3660.0,
+              4353.281
+            ],
+            [
+              "09:31:05.970535",
+              3673.0,
+              4059.531
+            ],
+            [
+              "09:31:05.980931",
+              3709.0,
+              4346.562
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2027-01-01",
+        "platform": "kirin9030",
+        "scope": "prefix",
+        "cycles": 32000,
+        "lanes": {
+          "SCALAR": [
+            18,
+            11
+          ],
+          "MTE2": [
+            30904,
+            3
+          ],
+          "MTE1": [
+            7520,
+            141
+          ],
+          "MTE3": [
+            1640,
+            11
+          ],
+          "CUBE": [
+            12032,
+            47
+          ],
+          "VECTOR": [
+            2962,
+            11
+          ],
+          "FIX": [
+            12644,
+            31
+          ]
+        },
+        "kernel_sha256": "5f600ef61b26a8449e8cfa76cd38a76251d9cab667771e73fbafaa1ff4955647",
+        "tiling_sha256": "a696c4c5692316ccc1792717c7aa22354666f3c3176fcc1747ee4719e2f6baf4",
+        "model_sha256": "887e31efad2e3d3cbcf03cd6712ad2c0647f08f72729f154b70c9dad158f1e99",
+        "omc_sha256": "6d56bb52aed099cafacc125ab9e134755b69f0d86757a85d4ad2def4fc696e41",
+        "engine": "pipesim",
+        "frontend": "binary",
+        "ticks_per_us": 1200,
+        "stop_reason": "prefix",
+        "disassembly_sha256": "b8723d98a296059aab5d12fc57560f9e184d8539e37e75242eb501af5103a1d7",
+        "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
+        "file": "traces/235961338829a44d190c97de7cd69d3b0c98bfaa32dff5444daeb681acddf2b0.json.gz",
+        "lifecycle": {
+          "file": "traces/1873bb14320e81641c47109e4ac8d9f72581a02d2a8e544e14d22af37dcd76c2.json.gz",
+          "sha256": "1873bb14320e81641c47109e4ac8d9f72581a02d2a8e544e14d22af37dcd76c2"
+        },
+        "instructions": {
+          "file": "traces/ed088ce4d033c8cfd55187ee1a70872735ff8dbfe977a94900011658fd791b79.json.gz",
+          "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
+          "cycles": 32000,
+          "scope": "prefix",
+          "sha256": "ed088ce4d033c8cfd55187ee1a70872735ff8dbfe977a94900011658fd791b79"
+        },
+        "vcd": {
+          "file": "traces/d0d3937029747e1beb9ad69b28b7582f0623228620970b384e5d59d2988d2afd.vcd.gz",
+          "sha256": "d0d3937029747e1beb9ad69b28b7582f0623228620970b384e5d59d2988d2afd"
+        },
+        "sha256": "235961338829a44d190c97de7cd69d3b0c98bfaa32dff5444daeb681acddf2b0"
+      }
+    }
+  ]
+}
