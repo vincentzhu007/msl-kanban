@@ -1,0 +1,15 @@
+{
+  "id": "daily-20270101-qwen25-15b-msl-q30-kirin9020-53058628960-1",
+  "date": "20270101",
+  "recipe_id": "qwen25-15b-msl-q30-kirin9020",
+  "code_commit": "a8d3e637398ca6fb7930bb7bb078a85233527752",
+  "task_url": "https://github.com/vincentzhu007/msl-kanban/actions/runs/53058628960",
+  "status": "SUCCEEDED",
+  "stage": "ARCHIVED",
+  "started_at": "2027-01-01T09:08:35.900713+08:00",
+  "build_commit": "f81671237a2107ff2328ba6024acd3e48142559a",
+  "build_sha256": "6037c948ad7d4822429fd4ae2064e5df2be6c5e0816bad78660ca15afd97b1e4",
+  "device_selection": "USB",
+  "result_id": "daily-20270101-qwen25-15b-msl-q30-kirin9020-53058628960-1",
+  "finished_at": "2027-01-01T09:19:45.730060+08:00"
+}
