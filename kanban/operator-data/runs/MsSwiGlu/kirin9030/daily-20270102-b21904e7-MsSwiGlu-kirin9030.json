@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "id": "daily-20270102-b21904e7-MsSwiGlu-kirin9030",
+  "date": "2027-01-02",
+  "operator": "MsSwiGlu",
+  "platform": "kirin9030",
+  "commit": "b21904e72efacd15d0d06ed87bd844e03565abd2",
+  "daily": {
+    "release_date": "2027-01-02",
+    "commit": "b21904e72efacd15d0d06ed87bd844e03565abd2",
+    "archive_url": "https://repo.mindspore.cn/mindspore/mindspore-lite/version/202701/20270102/master_20270102014214_b21904e72efacd15d0d06ed87bd844e03565abd2_newest/lite/ohos_aarch64/",
+    "archive": "mindspore-lite-llm-linux-x64-0.2.0.tar.gz",
+    "archive_sha256": "532dd07d0543cecc683dc6d13071020abf3757fe2cbbc231380dc12aa8776629",
+    "run_sha256": "a9d23cff4a927984a62d96b97f78182f22d410ebe0b745301409e8b210692706",
+    "packaged_platforms": [
+      "kirin9020",
+      "kirin9030",
+      "kirinx90"
+    ]
+  },
+  "device": "Mate 80 Pro · SGT-AL00",
+  "system": "SGT-AL00B 6.1.0.117(SP30C00E115R5P9)",
+  "mode": "EXTREME",
+  "protocol": "BinRunner · 3 次预热 + 10 次实测",
+  "statistic": "hot-samples-median",
+  "measured_date": "2027-01-02",
+  "driver_commit": "a50e803363ad2544426257b0588d89bc5667235b",
+  "ddk_image": "sha256:bc6ca12aea0c1db5193be768c7c89cde472754d90472f0a8b34547e94b477cc4",
+  "cases": [
+    {
+      "id": "model-0f2501132993ce73",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[1,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              1,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape0]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          1,
+          512
+        ]
+      },
+      "omc_sha256": "1dae7f36c32cb655979d6afbd4f0e7a2d8b6cb03599bc74e487fd3f2b39943fd",
+      "measured_start": "2027-01-02T01:49:04.463369+00:00",
+      "ut_sha256": "3207fbee1b3ebd87830fedb379288d4255d586ba79db6d02bb3d91d8a8df9bb4",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "09:46:38.230021",
+              2.0,
+              253.90699999999998
+            ],
+            [
+              "09:46:38.230022",
+              2.0,
+              263.907
+            ],
+            [
+              "09:46:38.230022",
+              2.0,
+              257.656
+            ],
+            [
+              "09:46:38.230022",
+              2.0,
+              271.719
+            ],
+            [
+              "09:46:38.230023",
+              2.0,
+              262.5
+            ],
+            [
+              "09:46:38.230023",
+              2.0,
+              326.719
+            ],
+            [
+              "09:46:38.230023",
+              2.0,
+              266.407
+            ],
+            [
+              "09:46:38.230024",
+              2.0,
+              203.75
+            ],
+            [
+              "09:46:38.230024",
+              3.0,
+              225.312
+            ],
+            [
+              "09:46:38.230024",
+              2.0,
+              210.625
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2027-01-02",
+        "platform": "kirin9030",
+        "scope": "full",
+        "cycles": 645,
+        "lanes": {
+          "SCALAR": [
+            0,
+            0
+          ],
+          "MTE2": [
+            40,
+            1
+          ],
+          "MTE1": [
+            0,
+            0
+          ],
+          "MTE3": [
+            19,
+            1
+          ],
+          "CUBE": [
+            0,
+            0
+          ],
+          "VECTOR": [
+            76,
+            1
+          ],
+          "FIX": [
+            0,
+            0
+          ]
+        },
+        "kernel_sha256": "7c76cbad502e1b49db2732b3513da94e66c12e429f5a32d48eaa4a306e206c39",
+        "tiling_sha256": "31693741a12f4dd38e923200e6a72d5f585ad52b74addd0d3e84d90c1196a906",
+        "model_sha256": "887e31efad2e3d3cbcf03cd6712ad2c0647f08f72729f154b70c9dad158f1e99",
+        "omc_sha256": "1dae7f36c32cb655979d6afbd4f0e7a2d8b6cb03599bc74e487fd3f2b39943fd",
+        "engine": "pipesim",
+        "frontend": "binary",
+        "ticks_per_us": 1200,
+        "stop_reason": "full",
+        "disassembly_sha256": "a0f438dc1cf0dfabac1fd7f3c8934683a0e1b783e86ba876c51d0a099c2247ea",
+        "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
+        "file": "traces/b210e4b1854b70fc52934a48d5de9505153668b425366619b8e6d0f030375975.json.gz",
+        "lifecycle": {
+          "file": "traces/a9425c9e27254b762c7c5404a02a1821cb6e4312e2f29684eba93c03699995c4.json.gz",
+          "sha256": "a9425c9e27254b762c7c5404a02a1821cb6e4312e2f29684eba93c03699995c4"
+        },
+        "instructions": {
+          "file": "traces/5ca2792a394e1bd8bf7861c67e9b30e0ae8a90a4db678a784b69dbf39955adde.json.gz",
+          "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
+          "cycles": 645,
+          "scope": "full",
+          "sha256": "5ca2792a394e1bd8bf7861c67e9b30e0ae8a90a4db678a784b69dbf39955adde"
+        },
+        "vcd": {
+          "file": "traces/2e386b01186482d945f0f7d412112f05fcecb05715082fcfef31d21ba8df0767.vcd.gz",
+          "sha256": "2e386b01186482d945f0f7d412112f05fcecb05715082fcfef31d21ba8df0767"
+        },
+        "sha256": "b210e4b1854b70fc52934a48d5de9505153668b425366619b8e6d0f030375975"
+      }
+    },
+    {
+      "id": "model-b8dadd264d426a70",
+      "group": "Qwen3.5-35B-A3B / Qwen4-35B-A3B",
+      "label": "共享专家 · gate[64,512]",
+      "spec": {
+        "inputs": [
+          {
+            "name": "gate",
+            "shape": [
+              64,
+              512
+            ]
+          }
+        ]
+      },
+      "pytest_nodeid": "tests/ut/test_swi_glu_op.py::TestSwiGlu::test_case[kirin9030-gate_shape1]",
+      "model_step": "共享专家",
+      "ut_params": {
+        "platform": "kirin9030",
+        "gate_shape": [
+          64,
+          512
+        ]
+      },
+      "omc_sha256": "c9954456d3a74f3682cab4e7082a1dbb0a557b3f77d8d6fb928399dcb0a1dc97",
+      "measured_start": "2027-01-02T01:49:56.245354+00:00",
+      "ut_sha256": "3207fbee1b3ebd87830fedb379288d4255d586ba79db6d02bb3d91d8a8df9bb4",
+      "accuracy": {
+        "passed": true,
+        "summary": "实机输出通过该用例的参考值校验。"
+      },
+      "runs": [
+        {
+          "round": 1,
+          "warmup": 3,
+          "hot": [
+            [
+              "09:47:30.16619",
+              7.0,
+              218.43699999999998
+            ],
+            [
+              "09:47:30.16619",
+              7.0,
+              221.875
+            ],
+            [
+              "09:47:30.16620",
+              7.0,
+              242.812
+            ],
+            [
+              "09:47:30.16620",
+              7.0,
+              221.25
+            ],
+            [
+              "09:47:30.16621",
+              7.0,
+              250.78099999999998
+            ],
+            [
+              "09:47:30.16621",
+              7.0,
+              237.344
+            ],
+            [
+              "09:47:30.16621",
+              7.0,
+              235.46900000000002
+            ],
+            [
+              "09:47:30.16622",
+              7.0,
+              218.438
+            ],
+            [
+              "09:47:30.16622",
+              7.0,
+              234.375
+            ],
+            [
+              "09:47:30.16622",
+              7.0,
+              212.657
+            ]
+          ]
+        }
+      ],
+      "trace": {
+        "date": "2027-01-02",
+        "platform": "kirin9030",
+        "scope": "full",
+        "cycles": 6399,
+        "lanes": {
+          "SCALAR": [
+            2,
+            2
+          ],
+          "MTE2": [
+            2494,
+            3
+          ],
+          "MTE1": [
+            0,
+            0
+          ],
+          "MTE3": [
+            1199,
+            4
+          ],
+          "CUBE": [
+            0,
+            0
+          ],
+          "VECTOR": [
+            4718,
+            1
+          ],
+          "FIX": [
+            0,
+            0
+          ]
+        },
+        "kernel_sha256": "c0d259b47c8ef6e112cd0208ba3b188702dbb0b5999675e2a7e6d786a9e03b03",
+        "tiling_sha256": "f023fe6446334b0d361448f7d1739e771036185ed4c997ecc17860ab3c10809c",
+        "model_sha256": "887e31efad2e3d3cbcf03cd6712ad2c0647f08f72729f154b70c9dad158f1e99",
+        "omc_sha256": "c9954456d3a74f3682cab4e7082a1dbb0a557b3f77d8d6fb928399dcb0a1dc97",
+        "engine": "pipesim",
+        "frontend": "binary",
+        "ticks_per_us": 1200,
+        "stop_reason": "full",
+        "disassembly_sha256": "90539e9bfb09a75e1ba916c63a80040e59ebc7bf3381c24973df2506d13b4cec",
+        "source": "PipeSim · Kirin 9030 · 实测 OMC 二进制回放 · 预测区间，不含启动时间",
+        "file": "traces/94e6da208f2f46d970dfb52181f9bb19e089d7e44e78b3134cc2d373741af146.json.gz",
+        "lifecycle": {
+          "file": "traces/a9a2a4330db68720500b7615ea42df38ef0da39f65bf5dd2e697ab9ef29a842f.json.gz",
+          "sha256": "a9a2a4330db68720500b7615ea42df38ef0da39f65bf5dd2e697ab9ef29a842f"
+        },
+        "instructions": {
+          "file": "traces/e4ce1a932fe998466193040e29dfb22553c563eadb162d3575a189823b14309f.json.gz",
+          "note": "指令详情中的 issued、start 和 end 分别是预测的发射、开始和结束周期。",
+          "cycles": 6399,
+          "scope": "full",
+          "sha256": "e4ce1a932fe998466193040e29dfb22553c563eadb162d3575a189823b14309f"
+        },
+        "vcd": {
+          "file": "traces/e6ae860f0cdcc3760b03e8b902443f97c2df91d8d6eb16f4319f0412f398f620.vcd.gz",
+          "sha256": "e6ae860f0cdcc3760b03e8b902443f97c2df91d8d6eb16f4319f0412f398f620"
+        },
+        "sha256": "94e6da208f2f46d970dfb52181f9bb19e089d7e44e78b3134cc2d373741af146"
+      }
+    }
+  ]
+}
